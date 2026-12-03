@@ -2661,7 +2661,57 @@ function ckDone(sh,r){
 /* ============ Trạng thái ứng dụng ============ */
 const BASE_TITLE="My working space";
 const state={fileName:"",sheets:[],active:"overview",handle:null,buf:null,sha:null,pending:new Map(),src:"local"};
-function toast(msg,err){const t=$("#toast");t.textContent=msg;t.className="toast"+(err?" err":"");t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>{t.hidden=true},err?9000:5000)}
+function toast(msg,err){notifRecord(msg,err);const t=$("#toast");t.textContent=msg;t.className="toast"+(err?" err":"");t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>{t.hidden=true},err?9000:5000)}
+
+/* ---- Thông báo: mọi thông báo nổi (toast) của hệ thống được lưu lại, phân nhóm; đọc xong thì xóa được ---- */
+const NOTIF_KEY="qlcv:notif:v1",NOTIF_MAX=300;
+const NOTIF_CATS=[ // thứ tự = thứ tự nhóm hiển thị; nhóm đầu tiên khớp (theo regex) được chọn, lỗi luôn vào “Lỗi & cảnh báo”
+  ["err","⚠ Lỗi & cảnh báo","#dc2626",null],
+  ["odoo","🔄 Đồng bộ Odoo","#2563eb",/odoo|đồng bộ/i],
+  ["pay","💳 Thanh toán & đề nghị TT","#059669",/\bpay\b|bnk|thanh toán|unc|đề nghị|giấy/i],
+  ["save","💾 Lưu & GitHub","#7c3aed",/lưu|github|tải lại|nơi khác|nhập file|khôi phục|xóa/i],
+  ["task","📋 Công việc & nhắc việc","#d97706",/việc|nhắc|zalo|pomodoro|tick|cv /i],
+  ["other","🔔 Khác","#64748b",null]];
+const notifCatOf=(txt,err)=>err?"err":(NOTIF_CATS.find(c=>c[3]&&c[3].test(txt))||NOTIF_CATS[NOTIF_CATS.length-1])[0];
+const notifList=()=>{const l=store.get(NOTIF_KEY);return Array.isArray(l)?l:[]};
+function notifUnread(){return notifList().filter(x=>!x.read).length}
+function notifRecord(txt,err){
+  try{
+    txt=String(txt||"").trim();if(!txt||/^Đang xem /.test(txt))return; // bỏ thông báo điều hướng thoáng qua
+    const l=notifList(),now=Date.now(),last=l[l.length-1];
+    if(last&&last.txt===txt&&now-last.t<60000){last.n=(last.n||1)+1;last.t=now;last.read=false}
+    else l.push({id:now.toString(36)+Math.random().toString(36).slice(2,6),t:now,txt:txt.slice(0,600),err:!!err,cat:notifCatOf(txt,err),read:false});
+    store.set(NOTIF_KEY,l.slice(-NOTIF_MAX));
+    const b=document.getElementById("notifBadge");if(b){const n=notifUnread();b.textContent=n;b.hidden=!n}
+    if(typeof state!=="undefined"&&state.active==="notif"&&typeof fillNotif==="function")fillNotif();
+  }catch(e){}
+}
+const notifUi={filter:"all",closed:new Set()};
+function renderNotif(){
+  setMain(`<div class="toolbar"><span class="seg" id="nseg">${[["all","Tất cả"],["unread","Chưa đọc"],["read","Đã đọc"]].map(([k,l])=>`<button data-f="${k}" class="${notifUi.filter===k?"on":""}">${l}</button>`).join("")}</span>
+    <span class="grow"></span><button class="btn" id="nReadAll">✔ Đánh dấu tất cả đã đọc</button><button class="btn" id="nDelRead">🗑 Xóa tất cả đã đọc</button></div>
+    <div id="nlist"></div>
+    <div class="note">Mọi thông báo của dashboard (đồng bộ Odoo, thanh toán, lưu dữ liệu, lỗi…) được lưu lại ở đây (tối đa ${NOTIF_MAX} gần nhất, lưu trong trình duyệt này). Bấm <b>Đã đọc</b> để đánh dấu; thông báo đã đọc mới có nút <b>Xóa</b>.</div>`);
+  $("#nseg").querySelectorAll("button").forEach(b=>b.onclick=()=>{notifUi.filter=b.dataset.f;$("#nseg").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));fillNotif()});
+  $("#nReadAll").onclick=()=>{store.set(NOTIF_KEY,notifList().map(x=>({...x,read:true})));fillNotif();renderTabs()};
+  $("#nDelRead").onclick=()=>{const l=notifList(),k=l.filter(x=>x.read).length;if(!k){toast("Chưa có thông báo nào đã đọc để xóa.");return}if(!confirm(`Xóa ${k} thông báo đã đọc?`))return;store.set(NOTIF_KEY,l.filter(x=>!x.read));fillNotif();renderTabs()};
+  fillNotif();
+}
+function fillNotif(){
+  const box=document.getElementById("nlist");if(!box)return;
+  const all=notifList().slice().reverse(),f=notifUi.filter,list=all.filter(x=>f==="all"||(f==="unread"?!x.read:x.read));
+  if(!list.length){box.innerHTML=`<div class="card sub">${all.length?"Không có thông báo khớp bộ lọc.":"Chưa có thông báo nào. Khi hệ thống báo (đồng bộ Odoo, lưu dữ liệu, lỗi…) sẽ được lưu lại ở đây."}</div>`;return}
+  const d=t=>{const x=new Date(t);return `${pad2(x.getDate())}/${pad2(x.getMonth()+1)} ${pad2(x.getHours())}:${pad2(x.getMinutes())}`};
+  box.innerHTML=NOTIF_CATS.map(([k,lab,col])=>{
+    const it=list.filter(x=>(x.cat||"other")===k);if(!it.length)return "";
+    const un=it.filter(x=>!x.read).length,open=!notifUi.closed.has(k);
+    return `<div class="card" style="margin:0 0 12px;border-left:4px solid ${col}"><div class="lvl click" data-ng="${k}" style="display:flex;gap:8px;align-items:center;cursor:pointer"><span>${open?"▾":"▸"}</span><b>${lab}</b><span class="chip" style="--c:${col}">${it.length}</span>${un?`<span class="chip" style="--c:#dc2626">${un} chưa đọc</span>`:""}<span class="grow"></span>${it.some(x=>x.read)?`<button class="btn sm" data-ngdel="${k}">🗑 Xóa đã đọc</button>`:""}</div>${open?`<div style="margin-top:8px">${it.map(x=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line,#e5e7eb);${x.read?"opacity:.6":"font-weight:600"}"><span class="sub" style="min-width:78px">${d(x.t)}</span><div style="flex:1;${x.err?"color:var(--bad)":""}">${esc(x.txt)}${x.n>1?` <span class="sub">(×${x.n})</span>`:""}</div>${x.read?`<button class="btn sm" data-ndel="${x.id}" title="Xóa thông báo đã đọc">🗑 Xóa</button>`:`<button class="btn sm" data-nread="${x.id}">✔ Đã đọc</button>`}</div>`).join("")}</div>`:""}</div>`}).join("");
+  const upd=fn=>{store.set(NOTIF_KEY,fn(notifList()));fillNotif();renderTabs()};
+  box.querySelectorAll("[data-nread]").forEach(b=>b.onclick=()=>upd(l=>l.map(x=>x.id===b.dataset.nread?{...x,read:true}:x)));
+  box.querySelectorAll("[data-ndel]").forEach(b=>b.onclick=()=>upd(l=>l.filter(x=>!(x.id===b.dataset.ndel&&x.read))));
+  box.querySelectorAll("[data-ngdel]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();upd(l=>l.filter(x=>!((x.cat||"other")===b.dataset.ngdel&&x.read)))});
+  box.querySelectorAll("[data-ng]").forEach(h=>h.onclick=ev=>{if(ev.target.closest("button"))return;const k=h.dataset.ng;notifUi.closed.has(k)?notifUi.closed.delete(k):notifUi.closed.add(k);fillNotif()});
+}
 
 /* ---- GitHub ---- */
 const GH_KEY="qlcv:gh",GH_MAIN_PATH="data/PO-data.xlsx",GH_OTHER_DIR="Dữ liệu Khác";
@@ -4772,6 +4822,7 @@ function renderTabs(){
   if(state.sheets.some(s=>s.wf))items.push({r:4,h:`<button data-i="suppliers" class="${on("suppliers")}">🏭 Nhà cung cấp</button>`});
   if(state.sheets.some(s=>s.wf)){const dn=dueTtRows().rows.length;items.push({r:4.5,h:`<button data-i="duett" class="${on("duett")}" title="PO công nợ của NCC sắp / đã đến hạn thanh toán (hạn = ngày nhập kho + số ngày công nợ của NCC)">⏰ Đến hạn TT<span class="n">${dn}</span></button>`})}
   items.push({r:0.8,h:`<button data-i="clock" class="${on("clock")}">🕐 Đồng hồ</button>`});
+  {const nu=notifUnread();items.push({r:19.5,h:`<button data-i="notif" class="${on("notif")}">🔔 Thông báo<span class="n" id="notifBadge" ${nu?"":"hidden"}>${nu}</span></button>`})}
   state.sheets.forEach((s,i)=>items.push({r:rankSheet(s),h:`<button data-i="${i}" class="${on(i)}">${esc(s.name)}<span class="n">${s.rows.length}</span></button>`}));
   if(!state.nsSheet&&state.sheets.length)items.push({r:13,h:`<button data-i="nsload" title="Dữ liệu từ NetSuite (file riêng Netsuite_data.xlsx, tải khi bấm lần đầu)">📊 Netsuite Data</button>`});
   // Tab hay dùng nằm trên thanh; tab ít dùng gom vào “Khác ▾” cho thanh gọn (chọn một tab trong đó thì nút “Khác” hiện tên tab đang mở)
@@ -4780,7 +4831,7 @@ function renderTabs(){
   t.innerHTML=main.map(x=>x.h).join("")+(minor.length?`<button type="button" class="tmore ${minorOn?"on":""}" id="tMore" aria-haspopup="true">${minorOn?esc(lbl(minorOn.h)):"Khác"} ▾</button>`:"");
   let mn=$("#tmenu");if(!mn){mn=document.createElement("div");mn.id="tmenu";mn.className="tmenu";document.body.appendChild(mn)}
   mn.innerHTML=minor.map(x=>x.h).join("");mn.classList.remove("open");
-  const goTab=v=>{if(v==="nsload"){nsLoad(true);return}state.active=(v==="overview"||v==="priority"||v==="today"||v==="po360"||v==="history"||v==="suppliers"||v==="report"||v==="duett"||v==="clock")?v:+v;renderTabs();render();scrollTo(0,0)};
+  const goTab=v=>{if(v==="nsload"){nsLoad(true);return}state.active=(v==="overview"||v==="priority"||v==="today"||v==="po360"||v==="history"||v==="notif"||v==="suppliers"||v==="report"||v==="duett"||v==="clock")?v:+v;renderTabs();render();scrollTo(0,0)};
   t.querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>goTab(b.dataset.i));
   mn.querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>{mn.classList.remove("open");goTab(b.dataset.i)});
   const mb=$("#tMore");if(mb)mb.onclick=e=>{e.stopPropagation();if(mn.classList.toggle("open")){const r=mb.getBoundingClientRect();mn.style.left=Math.max(8,Math.min(r.left,innerWidth-mn.offsetWidth-8))+"px";mn.style.top=(r.bottom+4)+"px"}};
@@ -4807,8 +4858,8 @@ function navGo(d){
   if(NAV.h[NAV.i]&&NAV.h[NAV.i].k===cur)NAV.h[NAV.i].v=captureView();
   if(NAV.i>=0&&NAV.h[NAV.i].k!==cur){NAV.h.splice(NAV.i+1);NAV.h.push({k:cur,o:JSON.parse(cur),v:captureView()});if(NAV.h.length>NAV.max)NAV.h.shift();NAV.i=NAV.h.length-1}
   const j=NAV.i+d;if(j<0||j>=NAV.h.length)return;NAV.i=j;const o=NAV.h[j].o;
-  const si=typeof o.a==="string"&&!["overview","priority","today","po360","history","suppliers","report","duett","clock"].includes(o.a)?state.sheets.findIndex(x=>x.name===o.a):-1;
-  if(typeof o.a==="string"&&si<0&&!["overview","priority","today","po360","history","suppliers","report","duett","clock"].includes(o.a)){toast("Bảng đó không còn nữa.",true);navUi();return}
+  const si=typeof o.a==="string"&&!["overview","priority","today","po360","history","notif","suppliers","report","duett","clock"].includes(o.a)?state.sheets.findIndex(x=>x.name===o.a):-1;
+  if(typeof o.a==="string"&&si<0&&!["overview","priority","today","po360","history","notif","suppliers","report","duett","clock"].includes(o.a)){toast("Bảng đó không còn nữa.",true);navUi();return}
   NAV.lock=true;
   try{
     if(si>=0){const u=state.sheets[si].ui,v=o.u;u.filters={...v.filters};u.cf=Object.fromEntries(Object.entries(v.cf||{}).map(([k,f])=>[k,{...f,vals:f.vals?new Set(f.vals):null}]));
@@ -4827,7 +4878,7 @@ function render(){
   const same=state._rt===state.active,v=same?captureView():null;
   renderMain();state._rt=state.active;if(v)restoreView(v);
 }
-function renderMain(){state.active==="po360"?renderPo360():state.active==="report"?renderReport(true):state.active==="today"?renderToday():state.active==="overview"?renderOverview():state.active==="priority"?(state.active="today",renderToday()):state.active==="history"?renderHistory():state.active==="suppliers"?renderSuppliers():state.active==="duett"?renderDueTt():state.active==="clock"?renderClockTab():renderSheet(state.sheets[state.active])}
+function renderMain(){state.active==="po360"?renderPo360():state.active==="report"?renderReport(true):state.active==="today"?renderToday():state.active==="overview"?renderOverview():state.active==="priority"?(state.active="today",renderToday()):state.active==="history"?renderHistory():state.active==="notif"?renderNotif():state.active==="suppliers"?renderSuppliers():state.active==="duett"?renderDueTt():state.active==="clock"?renderClockTab():renderSheet(state.sheets[state.active])}
 
 function sheetStats(sh){
   const o={rows:sh.rows.length};
