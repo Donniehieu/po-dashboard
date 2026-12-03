@@ -3684,11 +3684,6 @@ function remindNoteText(e){return `[${fmtDT(e.date)}] Đã nhắn ${e.to||""}: $
 function remindTargets(e){ // -> [{si,sh,r}] các dòng cần ghi
   let id=String(e.id||"").trim().toUpperCase();const rid=String(e.rid||"").trim(); // rid = ID bản ghi trong địa chỉ trang Odoo (script v1.4.0)
   if(e.kind==="PO"&&odooIds&&rid&&!(id&&odooIds[id]))for(const k of Object.keys(odooIds))if(String(odooIds[k].id)===rid){id=k.toUpperCase();break}
-  if(e.kind==="BILL"||(Array.isArray(e.pos)&&e.pos.length)){ // tin gửi từ trang hóa đơn NCC (bill): ghi vào các PO của bill như tin gửi theo từng PO (PHIẾU liên quan hoặc Ghi chú PO)
-    const seen=new Set(),res=[];
-    for(const c of e.pos||[]){for(const t of remindTargets({kind:"PO",id:String(c)})){const k=t.si+":"+t.r.n+":"+t.col;if(!seen.has(k)){seen.add(k);res.push(t)}}}
-    return res;
-  }
   if(!id&&!rid)return [];
   const out=[];
   state.sheets.forEach((sh,si)=>{
@@ -3916,7 +3911,7 @@ addEventListener("message",e=>{
   try{
     let cur=[];try{cur=JSON.parse(localStorage.getItem(REMIND_LOG_KEY)||"[]")}catch(_){}
     const seen=new Set(cur.map(remindKey));let add=0;
-    for(const x of d.log){if(x&&typeof x==="object"&&(x.id||x.rid)&&x.date&&!seen.has(remindKey(x))){cur.push({id:String(x.id||""),rid:x.rid,kind:x.kind,pos:Array.isArray(x.pos)?x.pos.map(String).slice(0,20):undefined,tpl:x.tpl,label:x.label,to:x.to,text:x.text,date:String(x.date)});seen.add(remindKey(x));add++}}
+    for(const x of d.log){if(x&&typeof x==="object"&&(x.id||x.rid)&&x.date&&!seen.has(remindKey(x))){cur.push({id:String(x.id||""),rid:x.rid,kind:x.kind,tpl:x.tpl,label:x.label,to:x.to,text:x.text,date:String(x.date)});seen.add(remindKey(x));add++}}
     if(add){try{localStorage.setItem(REMIND_LOG_KEY,JSON.stringify(cur.slice(-500)))}catch(_){}}
     applyRemindLog();
   }catch(err){console.error(err)}

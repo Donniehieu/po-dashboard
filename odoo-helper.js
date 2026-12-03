@@ -1,4 +1,4 @@
-/* Odoo Helper v1.6.1 - tự điền thụ hưởng NCC + nhắc kế toán trong Chatter (tin mẫu, nhật ký tin đã gửi).
+/* Odoo Helper v1.6.0 - tự điền thụ hưởng NCC + nhắc kế toán trong Chatter (tin mẫu, nhật ký tin đã gửi).
    Chạy bằng nút bookmark trên trang Odoo (không cần Tampermonkey). File này nằm trong dashboard nên luôn là bản mới nhất.
    Dữ liệu NCC và nhật ký lưu trong trình duyệt (localStorage của trang Odoo), không gửi đi đâu ngoài tab dashboard đã mở trang này. */
 (function () {
@@ -256,30 +256,15 @@
     let id = no ? String(no.value || no.textContent || "").trim() : "";
     if (!id) { const bc = $(".o_breadcrumb .active, .o_last_breadcrumb_item"); if (bc) id = bc.textContent.trim(); } // dự phòng khi Odoo đổi cấu trúc ô số chứng từ
     const m = location.pathname.match(/account\.payment\/(\d+)/) || location.pathname.match(/\/(?:vendor-payments|purchase|action-\d+)\/(\d+)/), rid = m ? m[1] : ""; // ID bản ghi trong địa chỉ trang: dashboard dùng để khớp khi không đọc được số chứng từ
-    const bill = location.pathname.match(/\/(?:bills|vendor-bills|account\.move)\/(\d+)/); // hóa đơn NCC (bill): số chứng từ PH/BILL…, không phải PO
-    if (!isPayPage() && (bill || /\/BILL\d/i.test(id))) {
-      const nm = (id.match(/[A-Z]+\/BILL\d+/i) || [id])[0];
-      return { id: nm, rid: bill ? bill[1] : rid, kind: "BILL" };
-    }
     return { id, rid, kind: isPayPage() ? (/BNK/i.test(id) ? "BNK" : "PAY") : "PO" };
-  }
-  async function billPos(doc) { // PO của hóa đơn NCC: đọc trường “Nguồn” (invoice_origin) qua RPC của chính phiên Odoo đang mở
-    try {
-      const r = await fetch("/web/dataset/call_kw/account.move/read", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
-        body: JSON.stringify({ jsonrpc: "2.0", method: "call", params: { model: "account.move", method: "read", args: [[+doc.rid], ["invoice_origin", "name"]], kwargs: {} } }) });
-      const j = await r.json(), rec = (j.result || [])[0] || {};
-      return { pos: [...new Set(String(rec.invoice_origin || "").match(/PO[A-Z&]*\d+/gi) || [])].map((x) => x.toUpperCase()), name: rec.name };
-    } catch (e) { return { pos: [] }; }
   }
   const pad = (n) => String(n).padStart(2, "0");
   const nowIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
   /* Ghi nhật ký khi tin đã gửi THÀNH CÔNG (thấy tin xuất hiện trong luồng trao đổi): số PAY/BNK/PO, mẫu, nội dung, thời gian.
      Dashboard (cùng trình duyệt) đọc nhật ký này để tự điền cột Ghi chú của tab Phiếu thanh toán. */
-  async function logSent(tpl, doc) {
-    const ent = { id: doc.id, rid: doc.rid, kind: doc.kind, tpl: tpl.key, label: tpl.label, to: tpl.name, text: tpl.text, date: nowIso() };
-    if (doc.kind === "BILL" && doc.rid) { const b = await billPos(doc); ent.pos = b.pos; if (b.name) ent.id = ent.id || b.name; } // bill: ghi kèm các PO liên quan để dashboard khớp
+  function logSent(tpl, doc) {
     const log = st.get(LOG_KEY, []);
-    log.push(ent);
+    log.push({ id: doc.id, rid: doc.rid, kind: doc.kind, tpl: tpl.key, label: tpl.label, to: tpl.name, text: tpl.text, date: nowIso() });
     st.set(LOG_KEY, log.slice(-500));
     msg(`✔ Đã gửi tin cho ${tpl.name} – đã ghi nhật ký (${doc.kind} ${doc.id}). Dashboard sẽ tự điền vào cột Ghi chú.`);
     if (ui) ui.box.querySelector(".lg").textContent = `${st.get(LOG_KEY, []).length} tin đã ghi nhật ký`;
