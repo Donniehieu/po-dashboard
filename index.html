@@ -5835,8 +5835,10 @@ function openFilter(sh,idx,anchor,done){
 /* ====== Mốc thời gian, hàng loạt, chế độ xem, xuất xlsx, nhà cung cấp, theme, cache ====== */
 const STUCK=()=>+store.get("qlcv:stuck")||5;
 const stuckDays=(sh,r)=>sh.chgIdx!=null&&r.v[sh.chgIdx] instanceof Date?Math.round((TODAY-sod(r.v[sh.chgIdx]))/DAY):null;
-function sugDone(sh,r){ // Odoo báo đã nhận hết VÀ đã xuất hóa đơn -> gợi ý Hoàn thành
+function sugDone(sh,r){ // Odoo báo đã nhận hết VÀ đã xuất hóa đơn (hoặc đơn trả trước đã thanh toán đủ) -> gợi ý Hoàn thành
   if(r.done||sh.rcIdx==null||sh.ivIdx==null)return false;
+  const rc0=wfn(r.v[sh.rcIdx]),iv0=wfn(r.v[sh.ivIdx]);
+  if(isPre(sh,r)&&iv0==="đã thanh toán"&&/^(đã nhận|nhận hết|nhận đủ|nhận toàn bộ)/.test(rc0)&&!/(một phần|chưa)/.test(rc0))return true; // đơn THANH TOÁN TRƯỚC đã nhận hết hàng và đã thanh toán đủ (bill hoặc phiếu PAY/BNK trên Odoo) mà còn ở bước trước Hoàn thành -> gợi ý Hoàn thành
   if(r.wf!=="Chờ KT xác nhận công nợ")return false; // không bỏ qua bước KT xác nhận: chỉ gợi ý khi PO đã tới bước này, người dùng xác nhận Hoàn thành
   if(sh.payIdx==null||!isPay(r.v[sh.payIdx]))return false; // đơn công nợ: đã nhận hết + xuất hóa đơn thì sang “Chờ làm TT”, chỉ Hoàn thành khi có BNK
   const rc=wfn(r.v[sh.rcIdx]),iv=wfn(r.v[sh.ivIdx]);
