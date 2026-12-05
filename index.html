@@ -5536,7 +5536,7 @@ function renderTable(sh,fr){
     <span style="display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%">${sugRows.map(r=>`<a class="chip ol" href="#" data-code="${esc(r.v[sh.title])}" style="--c:var(--ok)" title="Mở PO này trên Odoo để kiểm tra trước khi duyệt hoàn thành">${esc(r.v[sh.title])}</a>`).join("")}</span>
     <span class="grow"></span><button class="btn sm" data-sugall>Duyệt hoàn thành tất cả (${sugN})</button></div>`:"";
   let h=hint+sugBar+bulkBar(sh)+`<h2 class="sec">Chi tiết (${fmtN(rows.length)} dòng) <small class="sub" style="font-weight:500">· ${matchMedia("(pointer:coarse)").matches?"chạm":"bấm đúp"} vào ô để sửa · bấm ▾ ở tiêu đề để lọc · kéo mép phải tiêu đề để chỉnh độ rộng cột</small></h2>
-    <div class="tblbar">${sh.ext?"":`<button class="btn" data-t="add">＋ Thêm dòng</button><button class="btn" data-t="deln" ${selSet.size?"":"disabled"}>🗑 Xóa dòng đã chọn${selSet.size?" ("+selSet.size+")":""}</button>`}${sh.ext?`<button class="btn" data-t="nsref" title="Dữ liệu Netsuite được lưu sẵn trên máy này, không tự tải lại. Bấm để lấy bản mới nhất từ GitHub (khi máy khác đã cập nhật). Nguồn hiện tại: ${esc(sh.extMeta.src||"")}${sh.extMeta.ts?", lưu lúc "+new Date(sh.extMeta.ts).toLocaleString("vi-VN"):""}">↻ Làm mới từ GitHub</button>`:""}${sh.ext?`<button class="btn" data-t="nsprune" title="Cùng một Hàng hóa thì chỉ giữ dữ liệu của N đơn hàng gần nhất (mặc định 2), xóa phần còn lại. Có xem trước số dòng và hỏi xác nhận.">🧹 Dọn: giữ đơn gần nhất / hàng hóa</button>`:""}<button class="btn" data-t="imp" title="${sh.ext?"Thay TOÀN BỘ dữ liệu Netsuite bằng file Excel mới (hỏi xác nhận, có thể lưu lên GitHub)":"Nhập dữ liệu từ file Excel vào bảng này (khớp theo tên cột; có cột mã/tên thì cập nhật dòng trùng, dòng chưa có thì thêm mới)"}">⬆ Nhập Excel</button><button class="btn" data-t="xlsx">⬇ Xuất Excel (đang lọc)</button><button class="btn" data-t="csv">⬇ Xuất CSV</button>${sh.pay?`<button class="btn" data-t="ktnh" title="Danh sách phiếu chi (PAY) của tất cả mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất đang chờ thanh toán: tick để chọn, xuất Excel gửi KTNH">📤 Xuất cho KTNH</button>`:""}<span class="grow"></span><button class="btn sm" data-t="cols" title="Chọn cột muốn hiện/ẩn trong bảng này (không xóa dữ liệu)">👁 Chọn cột hiển thị${hid.size?" (đang ẩn "+hid.size+")":""}</button><button class="btn sm" data-t="rzreset" title="Trả độ rộng các cột về mặc định">↔ Đặt lại độ rộng cột</button></div>
+    <div class="tblbar">${sh.ext?"":`<button class="btn" data-t="add">＋ Thêm dòng</button><button class="btn" data-t="deln" ${selSet.size?"":"disabled"}>🗑 Xóa dòng đã chọn${selSet.size?" ("+selSet.size+")":""}</button>`}${sh.ext?`<button class="btn" data-t="nsref" title="Dữ liệu Netsuite được lưu sẵn trên máy này, không tự tải lại. Bấm để lấy bản mới nhất từ GitHub (khi máy khác đã cập nhật). Nguồn hiện tại: ${esc(sh.extMeta.src||"")}${sh.extMeta.ts?", lưu lúc "+new Date(sh.extMeta.ts).toLocaleString("vi-VN"):""}">↻ Làm mới từ GitHub</button>`:""}${sh.ext?`<button class="btn" data-t="nsprune" title="Cùng một Hàng hóa thì chỉ giữ dữ liệu của N đơn hàng gần nhất (mặc định 2), xóa phần còn lại. Có xem trước số dòng và hỏi xác nhận.">🧹 Dọn: giữ đơn gần nhất / hàng hóa</button>`:""}<button class="btn" data-t="imp" title="${sh.ext?"Thay TOÀN BỘ dữ liệu Netsuite bằng file Excel mới (hỏi xác nhận, có thể lưu lên GitHub)":"Nhập dữ liệu từ file Excel vào bảng này (khớp theo tên cột; có cột mã/tên thì cập nhật dòng trùng, dòng chưa có thì thêm mới)"}">⬆ Nhập Excel</button><button class="btn" data-t="xlsx">⬇ Xuất Excel (đang lọc)</button><button class="btn" data-t="csv">⬇ Xuất CSV</button>${sh.pay?`<button class="btn" data-t="ktnh" title="Danh sách phiếu chi (PAY) của tất cả mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất đang chờ thanh toán: tick để chọn, xuất Excel gửi KTNH">📤 Xuất cho KTNH</button><button class="btn" data-t="ftc" title="Báo cáo PAY cho Phòng tài chính: trạng thái và số ngày dừng ở từng bước duyệt (lấy từ lịch sử phê duyệt Odoo)">📊 Báo cáo PAY (Tài chính)</button>`:""}<span class="grow"></span><button class="btn sm" data-t="cols" title="Chọn cột muốn hiện/ẩn trong bảng này (không xóa dữ liệu)">👁 Chọn cột hiển thị${hid.size?" (đang ẩn "+hid.size+")":""}</button><button class="btn sm" data-t="rzreset" title="Trả độ rộng các cột về mặc định">↔ Đặt lại độ rộng cột</button></div>
     ${hid.size?`<div class="hidbar">Cột đang ẩn: ${sh.cols.filter(c=>hid.has(c.idx)).map(c=>`<button class="btn sm" data-showcol="${c.idx}" title="Hiện lại cột này">＋ ${esc(c.type==="flag"?"TT trước":colLabel(c))}</button>`).join("")}<button class="btn sm" data-showcol="all">Hiện tất cả</button></div>`:""}
     <div class="tablewrap ${sh.wf?"cards":""}"><table class="${sh.wf?"cardtbl":""}"><thead><tr><th title="Số thứ tự các dòng đang hiển thị (tự đánh lại 1, 2, 3… theo bộ lọc/tìm kiếm/sắp xếp hiện tại)">STT</th><th class="flag"><input type="checkbox" data-selall title="Chọn tất cả dòng đang hiện"></th>${sh.checklist?"<th class=\"flag\">Trạng thái</th>":""}`+
     cols.map(c=>{const on=u.cf[c.idx]?" on":"";const lab=c.type==="flag"?"TT trước":colLabel(c);return `<th data-s="${c.idx}" class="${c.type==="flag"?"flag":""}" title="${c.type==="flag"?"Tick = PO thanh toán trước (luồng có Chờ làm TT / Đã gửi UNC)":""}">${esc(lab)}${u.sort&&u.sort.i===c.idx?(u.sort.dir>0?" ▲":" ▼"):""}<button class="fb${on}" data-f="${c.idx}" title="Lọc cột này">▾</button></th>`}).join("")+`<th></th></tr></thead><tbody>`;
@@ -5596,6 +5596,7 @@ function renderTable(sh,fr){
     else if(k==="xlsx")exportXlsx(sh);
     else if(k==="csv")exportCsv(sh);
     else if(k==="ktnh")openKtnh();
+    else if(k==="ftc")openFinRep();
     else if(k==="cols")colMenu(sh,t.querySelector('[data-t=cols]'));
     else if(k==="rzreset"){rzClear();renderDyn(sh);toast("Đã đặt lại độ rộng cột")}});
   t.querySelectorAll("[data-showcol]").forEach(b=>b.onclick=()=>{const v=b.dataset.showcol;store.set(hideKey(sh),v==="all"?[]:[...hid].filter(i=>i!==+v));renderDyn(sh,true)});
@@ -5984,11 +5985,11 @@ async function ktnhSync(full){
     for(let i=0;i<50;i++){ // chờ tối đa ~5 phút: file đổi (ETag/sha mới) là xong; không có thay đổi thì workflow không commit -> hết giờ chờ
       await new Promise(r=>setTimeout(r,6000));
       try{const d=await ghFetchPath(ktnhDir()+"pay-ktnh.json","ktnh:data");if(d&&(d.sha||d.etag)!==before){ktnhApplyData(d);toast("✔ Đã cập nhật dữ liệu PAY từ Odoo ("+ktnhS.items.length+" phiếu).");return}}catch(e){}
-      if(!document.getElementById("ktnhModal"))return;
+      if(!document.getElementById("ktnhModal")&&!document.getElementById("finModal"))return;
     }
     toast("Đồng bộ PAY xong: không có phiếu nào mới hoặc đổi từ lần trước (hoặc workflow còn đang chạy).");
   }catch(e){toast("Không đồng bộ được PAY: "+e.message,true)}
-  finally{ktnhS.syncing=false;ktnhRefreshBar();if(typeof ktnhFill==="function"&&document.getElementById("ktnhModal"))ktnhFill()}
+  finally{ktnhS.syncing=false;ktnhRefreshBar();if(typeof ktnhFill==="function"&&(document.getElementById("ktnhModal")||document.getElementById("finModal")))ktnhFill()}
 }
 let ktnhFill=null,ktnhRefreshBar=()=>{};
 async function openKtnh(){
@@ -6062,6 +6063,69 @@ async function openKtnh(){
   ktnhFill();
   await cachedFirst();
   ktnhFetchRemote().then(r=>{if(document.getElementById("ktnhModal")){ktnhFill();if(r.err)toast("KTNH: "+r.err,true)}});
+}
+/* ---- Báo cáo PAY cho Phòng tài chính: số ngày dừng ở KTT duyệt / Chờ thanh toán / KTNH xác nhận (mốc từ approve.history, đồng bộ cùng nút “Đồng bộ PAY” của bảng KTNH) ---- */
+const finSt={co:"",q:"",stt:"__open",cu:"",shown:300};
+const FIN_LINK="https://erp.dekko.com.vn/odoo/vendor-payments/";
+function finRows(){
+  const vn=s=>s?new Date(new Date(String(s).replace(" ","T")+"Z").getTime()+7*36e5):null; // mốc UTC -> giờ VN (đọc bằng getUTC*)
+  const day=d=>d?Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()):null;
+  const nowV=new Date(Date.now()+7*36e5),today=day(nowV);
+  const gap=(a,b)=>a==null?"":Math.max(0,Math.round(((b==null?today:b)-a)/864e5));
+  return ktnhS.items.map(x=>{
+    const h=x.h||{},req=vn(h.req)||(x.dt?new Date(x.dt+"Z"):null),tp=vn(h.tp),kt=vn(h.ktt),kn=vn(h.ktnh),pd=vn(h.paid);
+    const st=x.st||"",dReq=day(req),dTp=day(tp),dKt=day(kt),dKn=day(kn),dPd=day(pd);
+    const at=n=>st===n; // còn đang ở trạng thái đó -> tính đến hôm nay
+    return {id:x.id,no:x.no||"",ncc:x.ncc||"",amt:+x.amt||0,code:x.code||"",st,cu:x.cu||"",req:dReq,
+      dKtt:dTp==null?"":gap(dTp,dKt!=null?dKt:(at("KTT duyệt")?null:dTp)),   // dừng ở “KTT duyệt” (kể từ TP duyệt)
+      dCtt:dKt==null?"":gap(dKt,dKn!=null?dKn:(at("Chờ thanh toán")?null:dKt)), // dừng ở “Chờ thanh toán” (kể từ KTT duyệt)
+      dKn:dKn==null?"":gap(dKn,dPd!=null?dPd:(at("KTNH xác nhận")?null:dKn)),  // dừng ở “KTNH xác nhận”
+      tp:dTp,ktt:dKt,kn:dKn,pd:dPd};
+  });
+}
+async function openFinRep(){
+  let m=document.getElementById("finModal");if(m)m.remove();
+  m=document.createElement("div");m.id="finModal";
+  m.style.cssText="position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto";
+  m.innerHTML=`<div style="background:var(--card,#fff);color:var(--fg,inherit);border-radius:12px;max-width:1280px;width:100%;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.4)">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">📊 Báo cáo PAY – Phòng tài chính</h3><span style="flex:1"></span><button class="btn" id="fSync">🔄 Đồng bộ PAY</button><button class="btn" id="fClose">✕ Đóng</button></div>
+    <div class="sub" id="fBar" style="margin:4px 0 8px"></div>
+    <div class="sub" style="margin:0 0 10px">Số ngày dừng tính theo ngày lịch (giờ VN) từ lịch sử phê duyệt Odoo; bước còn đang dừng thì tính đến hôm nay. <b>Dừng ở KTT duyệt</b> = từ lúc TP duyệt đến khi KTT duyệt · <b>Dừng ở Chờ thanh toán</b> = từ lúc KTT duyệt đến khi chuyển sang Chờ KTNH xác nhận · <b>Dừng ở KTNH xác nhận</b> = đến khi Đã thanh toán.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="fQ" placeholder="Tìm số PAY, NCC…" style="min-width:200px"><select id="fCo"></select><select id="fSt"></select><select id="fCu"></select><span style="flex:1"></span><button class="btn" id="fExp" style="font-weight:700">⬇ Xuất Excel</button></div>
+    <div class="tablewrap" style="max-height:62vh;overflow:auto"><table class="hist" id="fTbl"></table></div></div>`;
+  document.body.appendChild(m);
+  const close=()=>{m.remove();ktnhFill=null;ktnhRefreshBar=()=>{}};
+  m.querySelector("#fClose").onclick=close;m.addEventListener("click",e=>{if(e.target===m)close()});
+  ktnhLoadLocal();
+  const dd=v=>v==null||v===""?"":new Date(v).toISOString().slice(0,10).split("-").reverse().join("/");
+  const OPEN=["Chờ phê duyệt","KTT duyệt","Chờ thanh toán","KTNH xác nhận"];
+  const view=()=>finRows().filter(x=>(!finSt.co||(x.code||"?")===finSt.co)&&(!finSt.cu||x.cu===finSt.cu)&&(!finSt.stt||(finSt.stt==="__open"?OPEN.includes(x.st):x.st===finSt.stt))&&(!finSt.q||(x.no+" "+x.ncc).toLowerCase().includes(finSt.q)));
+  const opts=(arr,first)=>`<option value="">${first}</option>`+arr.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("");
+  const filters=()=>{const R=finRows(),cnt=f=>{const mp=new Map();R.forEach(x=>mp.set(f(x),(mp.get(f(x))||0)+1));return [...mp].sort((a,b)=>b[1]-a[1])};
+    m.querySelector("#fCo").innerHTML=opts(cnt(x=>x.code||"?").map(([v,n])=>[v,`${v} (${n})`]),"Mọi công ty");
+    m.querySelector("#fSt").innerHTML=opts([["__open","Đang xử lý (Chờ duyệt → KTNH xác nhận)"]].concat(cnt(x=>x.st).map(([v,n])=>[v,`${v} (${n})`])),"Mọi trạng thái");
+    m.querySelector("#fCu").innerHTML=opts(cnt(x=>x.cu).filter(([v])=>v).map(([v,n])=>[v,`${v} (${n})`]),"Mọi người lập");
+    m.querySelector("#fCo").value=finSt.co;m.querySelector("#fSt").value=finSt.stt;m.querySelector("#fCu").value=finSt.cu};
+  const fill=()=>{const L=view(),V=L.slice(0,finSt.shown),sum=L.reduce((a,x)=>a+x.amt,0),nh=ktnhS.items.length&&!ktnhS.items.some(x=>x.h&&Object.keys(x.h).length);
+    m.querySelector("#fBar").textContent=(nh?"⚠ Dữ liệu chưa có mốc chuyển trạng thái: bấm “🔄 Đồng bộ PAY” (tick “đọc lại toàn bộ” ở bảng KTNH nếu cần). ":"")+`${L.length} phiếu · tổng ${fmtN(sum)} đ`+(ktnhS.synced?` · đồng bộ lúc ${new Date(ktnhS.synced.replace(" ","T")+"Z").toLocaleString("vi-VN")}`:"");
+    const nn=v=>v===""?"":v+" ngày";
+    m.querySelector("#fTbl").innerHTML=`<thead><tr><th>Số PAY</th><th>Người thụ hưởng</th><th>Số tiền</th><th>Mã nguồn</th><th>Trạng thái</th><th>Ngày lập đề nghị</th><th>Dừng ở KTT duyệt</th><th>Dừng ở Chờ thanh toán</th><th>Dừng ở KTNH xác nhận</th></tr></thead><tbody>`+
+      (V.map(x=>`<tr><td><a href="${FIN_LINK}${esc(x.id)}" target="_blank" rel="noopener">${esc(x.no||x.id)}</a></td><td>${esc(x.ncc)}</td><td style="text-align:right">${fmtN(x.amt)}</td><td>${esc(x.code)}</td><td>${esc(x.st)}</td><td>${dd(x.req)}</td><td style="text-align:right">${nn(x.dKtt)}</td><td style="text-align:right">${nn(x.dCtt)}</td><td style="text-align:right">${nn(x.dKn)}</td></tr>`).join("")||`<tr><td colspan="9" class="sub">Không có phiếu.</td></tr>`)+`</tbody>`+(L.length>V.length?`<tfoot><tr><td colspan="9"><button class="btn" id="fMore">Hiện thêm (còn ${L.length-V.length})</button></td></tr></tfoot>`:"");
+    const mo=m.querySelector("#fMore");if(mo)mo.onclick=()=>{finSt.shown+=300;fill()}};
+  m.querySelector("#fCo").onchange=e=>{finSt.co=e.target.value;finSt.shown=300;fill()};
+  m.querySelector("#fSt").onchange=e=>{finSt.stt=e.target.value;finSt.shown=300;fill()};
+  m.querySelector("#fCu").onchange=e=>{finSt.cu=e.target.value;finSt.shown=300;fill()};
+  m.querySelector("#fQ").oninput=e=>{finSt.q=e.target.value.trim().toLowerCase();finSt.shown=300;fill()};
+  m.querySelector("#fSync").onclick=async()=>{await ktnhSync(false);filters();fill()};
+  m.querySelector("#fExp").onclick=()=>{const L=view();if(!L.length){toast("Không có phiếu để xuất.",true);return}
+    const D=v=>v==null||v===""?"":new Date(v+12*36e5); // 12h trưa UTC: giữ đúng ngày khi định dạng
+    downloadXlsx("PAY",["Số PAY","Người thụ hưởng","Số tiền (VND)","Mã nguồn","Trạng thái","Ngày lập đề nghị","Số ngày dừng ở KTT duyệt","Số ngày dừng ở Chờ thanh toán","Số ngày dừng ở KTNH xác nhận","Link Odoo"],
+      L.map(x=>[x.no,x.ncc,x.amt,x.code,x.st,D(x.req),x.dKtt,x.dCtt,x.dKn,FIN_LINK+x.id]),"PAY_TaiChinh_"+ktnhToday()+".xlsx");
+    toast(`Đã xuất ${L.length} phiếu cho Phòng tài chính.`)};
+  ktnhFill=()=>{filters();fill()};ktnhRefreshBar=()=>{};
+  filters();fill();
+  const c=await kvGet("ktnh:data");if(c&&c.buf&&ktnhApplyData(c)){filters();fill()}
+  ktnhFetchRemote().then(r=>{if(document.getElementById("finModal")){filters();fill();if(r.err)toast("PAY: "+r.err,true)}});
 }
 function exportXlsx(sh){
   const fr=rowsFor(sh);const cols=sh.cols.filter(c=>c.type!=="index"&&!c.noShow);
