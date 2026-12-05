@@ -5969,7 +5969,7 @@ function ktnhQueueSave(){ // lưu tự nhập + tick lên git (gộp nhiều tha
 }
 const ktnhAll=()=>{ // dòng tự động (Odoo) + dòng tự nhập, cùng định dạng
   const a=ktnhS.items.map(x=>({id:String(x.id),no:x.no||"",cur:x.cur||"",ncc:x.ncc||"",amt:+x.amt||0,co:x.co||"",code:x.code||"",mp:x.mp,st:x.st||"",dt:x.dt||"",man:false}));
-  const m=ktnhS.manual.map(x=>({id:x.id,no:x.mp?("PAY"+String(x.mp).padStart(5,"0")):"",ncc:x.ncc||"",amt:+x.amt||0,co:"",code:x.code||"",mp:x.mp===""||x.mp==null?null:+x.mp,st:"Tự nhập",dt:x.d||"",man:true,note:x.note||""}));
+  const m=ktnhS.manual.map(x=>({id:x.id,no:String(x.pay!=null&&x.pay!==""?x.pay:(x.mp!=null?x.mp:"")),ncc:x.ncc||"",amt:+x.amt||0,co:"",code:x.code||"",mp:x.mp===""||x.mp==null?null:+x.mp,st:"Tự nhập",dt:x.d||"",man:true,note:x.note||""}));
   return m.concat(a);
 };
 async function ktnhSync(full){
@@ -6041,13 +6041,13 @@ async function openKtnh(){
   m.querySelector("#kSync").onclick=()=>ktnhSync(m.querySelector("#kFull").checked);
   m.querySelector("#kAdd").onclick=()=>{
     const f=m.querySelector("#kForm");if(!f.hidden){f.hidden=true;return}f.hidden=false;
-    f.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="sub">Ngày nhận chứng từ<br><input type="date" id="fD" value="${ktnhToday()}"></label><label class="sub" style="flex:1;min-width:240px">Người thụ hưởng / nội dung<br><input id="fN" style="width:100%"></label><label class="sub">Số tiền (VND)<br><input id="fA" inputmode="numeric" style="width:130px"></label><label class="sub">Mã TK nguồn<br><input id="fC" list="fCl" style="width:80px"><datalist id="fCl"><option value="TB"><option value="DQ"><option value="MN"></datalist></label><label class="sub">Mã CV<br><input id="fV" style="width:90px"></label><label class="sub">Mã PAY<br><input id="fP" inputmode="numeric" style="width:90px"></label><button class="btn" id="fOk">💾 Lưu & đẩy git</button><button class="btn" id="fNo">Hủy</button></div>`;
+    f.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="sub">Ngày nhận chứng từ<br><input type="date" id="fD" value="${ktnhToday()}"></label><label class="sub" style="flex:1;min-width:240px">Người thụ hưởng / nội dung<br><input id="fN" style="width:100%"></label><label class="sub">Số tiền (VND)<br><input id="fA" inputmode="numeric" style="width:130px"></label><label class="sub">Mã TK nguồn<br><input id="fC" list="fCl" style="width:80px"><datalist id="fCl"><option value="TB"><option value="DQ"><option value="MN"></datalist></label><label class="sub">Mã CV<br><input id="fV" style="width:90px"></label><label class="sub">Số PAY / BNK<br><input id="fP" style="width:150px" placeholder="PAY01573 hoặc PH/BNK…"></label><button class="btn" id="fOk">💾 Lưu & đẩy git</button><button class="btn" id="fNo">Hủy</button></div>`;
     f.querySelector("#fNo").onclick=()=>{f.hidden=true};
     f.querySelector("#fOk").onclick=()=>{
       const ncc=f.querySelector("#fN").value.trim(),amt=+String(f.querySelector("#fA").value).replace(/[^\d-]/g,"")  /* VND: bỏ dấu chấm/phẩy ngăn cách nghìn */;
       if(!ncc||!amt){toast("Nhập người thụ hưởng và số tiền.",true);return}
-      const id="m-"+Date.now().toString(36),mp=String(f.querySelector("#fP").value).replace(/\D/g,"");
-      ktnhS.manual.push({id,ncc,amt,code:f.querySelector("#fC").value.trim().toUpperCase(),mp:mp?+mp:null,d:f.querySelector("#fD").value||ktnhToday()});
+      const id="m-"+Date.now().toString(36),pay=String(f.querySelector("#fP").value).trim();
+      ktnhS.manual.push({id,ncc,amt,code:f.querySelector("#fC").value.trim().toUpperCase(),pay:pay,d:f.querySelector("#fD").value||ktnhToday()});
       ktnhS.ticks[id]={d:f.querySelector("#fD").value||ktnhToday(),cv:f.querySelector("#fV").value.trim()}; // dòng tự nhập mặc định đã tick để xuất
       save();f.hidden=true;ktnhSt.stt="";ktnhSt.q="";m.querySelector("#kQ").value="";fillFilters();fill();toast("Đã thêm dòng tự nhập"+(ghReady()?" (đang lưu lên GitHub)":" (chỉ lưu trên máy này)"));
     };
@@ -6055,7 +6055,7 @@ async function openKtnh(){
   m.querySelector("#kExp").onclick=()=>{
     const t=ktnhS.ticks,sel=ktnhAll().filter(x=>t[x.id]);if(!sel.length){toast("Chưa tick phiếu nào để xuất.",true);return}
     const dd=s=>{const [y,mo,d]=String(s).split("-").map(Number);return new Date(y,mo-1,d)};
-    const mat=sel.map(x=>[dd(t[x.id].d),x.ncc,x.amt,x.code,(t[x.id].cv===""?"":(/^\d+$/.test(t[x.id].cv)?+t[x.id].cv:t[x.id].cv)),x.mp==null||x.mp===""?"":+x.mp]);
+    const mat=sel.map(x=>[dd(t[x.id].d),x.ncc,x.amt,x.code,(t[x.id].cv===""?"":(/^\d+$/.test(t[x.id].cv)?+t[x.id].cv:t[x.id].cv)),x.no||""]); // Mã PAY = đúng số trên Odoo (số thanh toán gốc, không có thì số BNK), không cắt chuỗi
     downloadXlsx("KTNH",["Ngày Nhận chứng từ","Người thụ hưởng / nội dung","Số tiền (VND)","Mã TK nguồn","Mã CV","Mã PAY"],mat,"KTNH_"+ktnhToday()+".xlsx");
     toast(`Đã xuất ${sel.length} phiếu (${fmtN(sel.reduce((a,x)=>a+x.amt,0))} đ) cho KTNH.`);
   };
