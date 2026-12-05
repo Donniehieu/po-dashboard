@@ -995,6 +995,8 @@ th {
   transition: background 0.15s, color 0.15s;
 }
 th:hover { color: var(--ink); background: var(--soft); }
+/* kẻ mờ giữa các cột ở mọi bảng (trừ dạng thẻ trên điện thoại) */
+table:not(.cardtbl) th:not(:last-child), table:not(.cardtbl) td:not(:last-child) { border-right: 1px solid var(--line); }
 
 td.num {
   text-align: right;
