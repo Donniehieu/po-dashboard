@@ -5182,7 +5182,7 @@ async function rptExport(){
    ["xl/workbook.xml",H+`<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Báo cáo công việc" sheetId="1" r:id="rId1"/></sheets></workbook>`],
    ["xl/_rels/workbook.xml.rels",H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
    ["xl/styles.xml",styles],["xl/worksheets/sheet1.xml",sheet]];
-  const a=document.createElement("a");a.href=URL.createObjectURL(await makeZipDeflated(files));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([await makeZipDeflated(files)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   a.download=`Bao_cao_cong_viec_${rptYmd(R.from)}_${rptYmd(R.to)}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   toast("Đã xuất báo cáo công việc.");
 }
@@ -6001,7 +6001,7 @@ async function openKtnh(){
       <label class="sub" title="Đọc lại toàn bộ phiếu từ Odoo thay vì chỉ phiếu mới/đổi"><input type="checkbox" id="kFull"> đọc lại toàn bộ</label><button class="btn" id="kSync">🔄 Đồng bộ PAY</button><button class="btn" id="kClose">✕ Đóng</button></div>
     <div class="sub" id="kBar" style="margin:4px 0 8px"></div>
     <div class="sub" style="margin:0 0 10px">Tất cả phiếu chi NCC của mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất (mọi trạng thái). Tick để chọn gửi KTNH; <b>Ngày nhận chứng từ = ngày bạn tick</b>. Mã CV nhập tay. Tick, Mã CV và dòng tự nhập được lưu lên git.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="kQ" placeholder="Tìm số PAY, NCC…" style="min-width:200px"><select id="kCo"></select><select id="kSt"></select><label class="sub"><input type="checkbox" id="kOnly"> chỉ đã tick</label><span style="flex:1"></span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="kQ" placeholder="Tìm số PAY, NCC, số tiền…" style="min-width:240px"><select id="kCo"></select><select id="kSt"></select><label class="sub"><input type="checkbox" id="kOnly"> chỉ đã tick</label><span style="flex:1"></span>
       <button class="btn" id="kAdd">＋ Thêm thủ công</button><button class="btn" id="kAll">☑ Chọn tất cả đang lọc</button><button class="btn" id="kNone">☐ Bỏ chọn tất cả</button><button class="btn" id="kExp" style="font-weight:700">⬇ Xuất Excel</button></div>
     <div id="kForm" hidden class="card" style="margin:0 0 10px"></div>
     <div class="tablewrap" style="max-height:60vh;overflow:auto"><table class="hist" id="kTbl"></table></div></div>`;
@@ -6024,7 +6024,7 @@ async function openKtnh(){
   m.querySelector("#kSt").onchange=e=>{ktnhSt.stt=e.target.value;ktnhSt.shown=200;fill()};
   m.querySelector("#kQ").value=ktnhSt.q;m.querySelector("#kQ").oninput=e=>{ktnhSt.q=e.target.value.trim().toLowerCase();ktnhSt.shown=200;fill()};
   m.querySelector("#kOnly").checked=ktnhSt.only;m.querySelector("#kOnly").onchange=e=>{ktnhSt.only=e.target.checked;fill()};
-  const shown=()=>{const t=ktnhS.ticks;return ktnhAll().filter(x=>(!ktnhSt.co||(x.code||"?")===ktnhSt.co)&&(!ktnhSt.stt||(ktnhSt.stt==="__wait"?(KTNH_WAIT.includes(x.st)||x.man):x.st===ktnhSt.stt))&&(!ktnhSt.only||t[x.id])&&(!ktnhSt.q||(x.no+" "+(x.cur||"")+" "+x.ncc+" "+(x.note||"")).toLowerCase().includes(ktnhSt.q)))};
+  const shown=()=>{const t=ktnhS.ticks;return ktnhAll().filter(x=>(!ktnhSt.co||(x.code||"?")===ktnhSt.co)&&(!ktnhSt.stt||(ktnhSt.stt==="__wait"?(KTNH_WAIT.includes(x.st)||x.man):x.st===ktnhSt.stt))&&(!ktnhSt.only||t[x.id])&&(!ktnhSt.q||(x.no+" "+(x.cur||"")+" "+x.ncc+" "+(x.note||"")).toLowerCase().includes(ktnhSt.q)||qAmt(ktnhSt.q,x.amt)))};
   function fill(){
     const t=ktnhS.ticks,all=ktnhAll(),L=shown(),sel=all.filter(x=>t[x.id]),sum=sel.reduce((a,x)=>a+x.amt,0);
     m.querySelector("#kInfo").textContent=`${L.length}/${all.length} phiếu · đã chọn ${sel.length} · tổng ${fmtN(sum)} đ`;bar();
@@ -6067,6 +6067,8 @@ async function openKtnh(){
 /* ---- Báo cáo PAY cho Phòng tài chính: số ngày dừng ở KTT duyệt / Chờ thanh toán / KTNH xác nhận (mốc từ approve.history, đồng bộ cùng nút “Đồng bộ PAY” của bảng KTNH) ---- */
 const finSt={co:"",q:"",stt:"__open",cu:"",shown:300};
 const FIN_LINK="https://erp.dekko.com.vn/odoo/vendor-payments/";
+const qAmt=(q,amt)=>{const d=String(q).replace(/[.,\s]/g,"");return /^\d{3,}$/.test(d)&&String(Math.round(amt)).includes(d)}; // tìm theo số tiền: gõ 4320000 hoặc 4.320.000
+const finQ=x=>(x.no+" "+x.ncc+" "+x.id).toLowerCase().includes(finSt.q)||qAmt(finSt.q,x.amt);
 function finRows(){
   const vn=s=>s?new Date(new Date(String(s).replace(" ","T")+"Z").getTime()+7*36e5):null; // mốc UTC -> giờ VN (đọc bằng getUTC*)
   const day=d=>d?Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()):null;
@@ -6094,7 +6096,7 @@ async function openFinRep(){
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">📊 Báo cáo PAY – Phòng tài chính</h3><span style="flex:1"></span><button class="btn" id="fSync">🔄 Đồng bộ PAY</button><button class="btn" id="fClose">✕ Đóng</button></div>
     <div class="sub" id="fBar" style="margin:4px 0 8px"></div>
     <div class="sub" style="margin:0 0 10px"><b>Số ngày chờ Phòng TC TT</b> = từ Ngày nhận chứng từ (ngày tick ở bảng xuất KTNH) đến ngày xuất file hôm nay; phiếu chưa tick thì để trống. Mặc định chỉ hiện phiếu chưa thanh toán. Số ngày dừng tính theo ngày lịch (giờ VN) từ lịch sử phê duyệt Odoo; bước còn đang dừng thì tính đến hôm nay. <b>Dừng ở KTT duyệt</b> = từ lúc TP duyệt đến khi KTT duyệt · <b>Dừng ở Chờ thanh toán</b> = từ lúc KTT duyệt đến khi chuyển sang Chờ KTNH xác nhận · <b>Dừng ở KTNH xác nhận</b> = đến khi Đã thanh toán.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="fQ" placeholder="Tìm số PAY, NCC… (tìm ở mọi trạng thái)" style="min-width:260px"><select id="fCo"></select><select id="fSt"></select><select id="fCu"></select><span style="flex:1"></span><button class="btn" id="fExp" style="font-weight:700">⬇ Xuất Excel</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="fQ" placeholder="Tìm số PAY, NCC, số tiền… (mọi trạng thái)" style="min-width:260px"><select id="fCo"></select><select id="fSt"></select><select id="fCu"></select><span style="flex:1"></span><button class="btn" id="fExp" style="font-weight:700">⬇ Xuất Excel</button></div>
     <div class="tablewrap" style="max-height:62vh;overflow:auto"><table class="hist" id="fTbl"></table></div></div>`;
   document.body.appendChild(m);
   const close=()=>{m.remove();ktnhFill=null;ktnhRefreshBar=()=>{}};
@@ -6102,7 +6104,7 @@ async function openFinRep(){
   ktnhLoadLocal();
   const dd=v=>v==null||v===""?"":new Date(v).toISOString().slice(0,10).split("-").reverse().join("/");
   const OPEN=["Chờ phê duyệt","KTT duyệt","Chờ thanh toán","KTNH xác nhận"];
-  const view=()=>finRows().filter(x=>(!finSt.co||(x.code||"?")===finSt.co)&&(!finSt.cu||x.cu===finSt.cu)&&(!finSt.stt||finSt.q||(finSt.stt==="__open"?!x.paid:x.st===finSt.stt))&&(!finSt.q||(x.no+" "+x.ncc).toLowerCase().includes(finSt.q)));
+  const view=()=>finRows().filter(x=>(!finSt.co||(x.code||"?")===finSt.co)&&(!finSt.cu||x.cu===finSt.cu)&&(!finSt.stt||finSt.q||(finSt.stt==="__open"?!x.paid:x.st===finSt.stt))&&(!finSt.q||finQ(x)));
   const opts=(arr,first)=>`<option value="">${first}</option>`+arr.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("");
   const filters=()=>{const R=finRows(),cnt=f=>{const mp=new Map();R.forEach(x=>mp.set(f(x),(mp.get(f(x))||0)+1));return [...mp].sort((a,b)=>b[1]-a[1])};
     m.querySelector("#fCo").innerHTML=opts(cnt(x=>x.code||"?").map(([v,n])=>[v,`${v} (${n})`]),"Mọi công ty");
@@ -6156,7 +6158,7 @@ async function downloadXlsx(sheetName,headers,matrix,fname){
    ["xl/_rels/workbook.xml.rels",H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
    ["xl/styles.xml",H+`<styleSheet ${NS}><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>`],
    ["xl/worksheets/sheet1.xml",H+`<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>${rowsX.join("")}</sheetData><autoFilter ref="A1:${colLetter(headers.length-1)}${matrix.length+1}"/></worksheet>`]];
-  const a=document.createElement("a");a.href=URL.createObjectURL(await makeZipDeflated(files)); // nén deflate khi trình duyệt hỗ trợ (bảng lớn như Netsuite Data nhỏ đi ~10 lần)
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([await makeZipDeflated(files)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})); // nén deflate khi trình duyệt hỗ trợ (bảng lớn như Netsuite Data nhỏ đi ~10 lần)
   a.download=fname;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 /* nhà cung cấp: gom từ tab PO (tự cập nhật theo PO), đối chiếu Phân loại với tab Công nợ NCC */
