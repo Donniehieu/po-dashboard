@@ -2150,7 +2150,7 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
   <label>Tên repo dữ liệu (riêng tư)</label><input id="ghRepo" placeholder="po-data">
   <label>Đường dẫn file Excel trong repo</label><input id="ghPath" placeholder="data/PO-data.xlsx">
   <label>Nhánh</label><input id="ghBranch" placeholder="main">
-  <label>Mã truy cập (fine-grained token: Contents + Actions = Read &amp; write, chỉ cho repo dữ liệu)</label><input id="ghToken" type="password" placeholder="github_pat_…" autocomplete="off">
+  <label>Mã truy cập (fine-grained token: Contents + Actions = Read &amp; write, chỉ cho repo dữ liệu)</label><input id="ghToken" type="password" name="x-ghToken" placeholder="github_pat_…" autocomplete="new-password">
   <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn primary" id="ghSave">Lưu &amp; tải dữ liệu</button><button class="btn" id="ghForget">Xoá mã truy cập</button><button class="btn" id="ghClose">Đóng</button></div>
 </dialog>
 <dialog id="dlgDel">
@@ -2163,7 +2163,7 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
   <h3>Cloud riêng (Google Drive / Google Sheets)</h3>
   <p class="sub">Dữ liệu lưu trong Google Drive <b>của chính bạn</b> qua một Google Apps Script bạn tự tạo (file mẫu: <code>cloud/apps-script.gs</code>, xem <code>HUONG_DAN.md</code>). Không qua GitHub và không qua máy chủ nào khác. File lưu dạng .xlsx, mở bằng Google Sheets được.</p>
   <label>Địa chỉ Web App (Apps Script, dạng https://script.google.com/macros/s/…/exec)</label><input id="clUrl" placeholder="https://script.google.com/macros/s/…/exec">
-  <label>Khóa bí mật (đặt trong Script Properties, tên KEY; để trống nếu không đặt)</label><input id="clKey" type="password" autocomplete="off">
+  <label>Khóa bí mật (đặt trong Script Properties, tên KEY; để trống nếu không đặt)</label><input id="clKey" type="password" name="x-clKey" autocomplete="new-password">
   <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn primary" id="clSave">Lưu &amp; tải dữ liệu</button><button class="btn" id="clForget">Ngắt kết nối</button><button class="btn" id="clClose">Đóng</button></div>
 </dialog>
 
@@ -3243,8 +3243,8 @@ function delRowCore(si,n){
 
 /* ---- Trạng thái lưu & tự động lưu ---- */
 /* tắt gợi ý/lịch sử nhập của trình duyệt ở mọi ô nhập (tránh hiện lại tên file PO-data.xlsx đã gõ ở ô cấu hình GitHub) */
-(function(){const fix=r=>{(r.querySelectorAll?r.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea'):[]).forEach(i=>{if(i.getAttribute("autocomplete")!=="off")i.setAttribute("autocomplete","off")})};
-  fix(document);new MutationObserver(m=>{for(const x of m)for(const n of x.addedNodes)if(n.nodeType===1){if(n.matches&&n.matches("input,textarea"))n.setAttribute("autocomplete","off");else fix(n)}}).observe(document.documentElement,{childList:true,subtree:true})})();
+(function(){const fix=r=>{(r.querySelectorAll?r.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea'):[]).forEach(i=>{if(i.type!=="password"&&i.getAttribute("autocomplete")!=="off")i.setAttribute("autocomplete","off")})};
+  fix(document);new MutationObserver(m=>{for(const x of m)for(const n of x.addedNodes)if(n.nodeType===1){if(n.matches&&n.matches("input,textarea"))(n.type!=="password"&&n.setAttribute("autocomplete","off"));else fix(n)}}).observe(document.documentElement,{childList:true,subtree:true})})();
 function setSaveState(txt,cls){const s=$("#saveState");s.textContent=txt;s.className="sub "+(cls||"")}
 const canAutoSave=()=>(state.src==="github"&&ghReady())||(state.src==="cloud"&&cloudReady())||!!state.handle;
 let saving=false,again=false,autoTimer=null;
