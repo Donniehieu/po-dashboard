@@ -5968,9 +5968,10 @@ function ktnhQueueSave(){ // lưu tự nhập + tick lên git (gộp nhiều tha
     finally{ktnhS.saving=false}
   },2500);
 }
+const KU=s=>String(s==null?"":s).trim().replace(/\s+/g," ").toUpperCase(); // chuẩn hóa IN HOA (không phân biệt hoa/thường, gộp công ty trùng)
 const ktnhAll=()=>{ // dòng tự động (Odoo) + dòng tự nhập, cùng định dạng
-  const a=ktnhS.items.map(x=>({id:String(x.id),no:x.no||"",cur:x.cur||"",ncc:x.ncc||"",amt:+x.amt||0,co:x.co||"",code:x.code||"",mp:x.mp,st:x.st||"",dt:x.dt||"",man:false}));
-  const m=ktnhS.manual.map(x=>({id:x.id,no:String(x.pay!=null&&x.pay!==""?x.pay:(x.mp!=null?x.mp:"")),ncc:x.ncc||"",amt:+x.amt||0,co:"",code:x.code||"",mp:x.mp===""||x.mp==null?null:+x.mp,st:"Tự nhập",dt:x.d||"",man:true,note:x.note||""}));
+  const a=ktnhS.items.map(x=>({id:String(x.id),no:x.no||"",cur:x.cur||"",ncc:KU(x.ncc),amt:+x.amt||0,co:KU(x.co),code:KU(x.code),mp:x.mp,st:x.st||"",dt:x.dt||"",man:false}));
+  const m=ktnhS.manual.map(x=>({id:x.id,no:String(x.pay!=null&&x.pay!==""?x.pay:(x.mp!=null?x.mp:"")),ncc:KU(x.ncc),amt:+x.amt||0,co:"",code:KU(x.code),mp:x.mp===""||x.mp==null?null:+x.mp,st:"Tự nhập",dt:x.d||"",man:true,note:x.note||""}));
   return m.concat(a);
 };
 async function ktnhSync(full){
@@ -6042,13 +6043,16 @@ async function openKtnh(){
   m.querySelector("#kSync").onclick=()=>ktnhSync(m.querySelector("#kFull").checked);
   m.querySelector("#kAdd").onclick=()=>{
     const f=m.querySelector("#kForm");if(!f.hidden){f.hidden=true;return}f.hidden=false;
-    f.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="sub">Ngày nhận chứng từ<br><input type="date" id="fD" value="${ktnhToday()}"></label><label class="sub" style="flex:1;min-width:240px">Người thụ hưởng / nội dung<br><input id="fN" style="width:100%"></label><label class="sub">Số tiền (VND)<br><input id="fA" inputmode="numeric" style="width:130px"></label><label class="sub">Mã TK nguồn<br><input id="fC" list="fCl" style="width:80px"><datalist id="fCl"><option value="TB"><option value="DQ"><option value="MN"></datalist></label><label class="sub">Mã CV<br><input id="fV" style="width:90px"></label><label class="sub">Số PAY / BNK<br><input id="fP" style="width:150px" placeholder="PAY01573 hoặc PH/BNK…"></label><button class="btn" id="fOk">💾 Lưu & đẩy git</button><button class="btn" id="fNo">Hủy</button></div>`;
+    const codes=[...new Set(["TB","DQ","MN"].concat(ktnhAll().map(x=>x.code).filter(c=>c&&c!=="?")))].sort(); // danh sách công ty đã gộp, in hoa
+    f.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="sub">Ngày nhận chứng từ<br><input type="date" id="fD" value="${ktnhToday()}"></label><label class="sub" style="flex:1;min-width:240px">Người thụ hưởng / nội dung<br><input id="fN" style="width:100%"></label><label class="sub">Số tiền (VND)<br><input id="fA" inputmode="numeric" style="width:130px"></label><label class="sub">Công ty / Mã TK nguồn<br><select id="fC" style="width:110px">${codes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}<option value="__new">Khác…</option></select> <input id="fCn" hidden placeholder="NHẬP MÃ MỚI" style="width:100px;text-transform:uppercase"></label><label class="sub">Mã CV<br><input id="fV" style="width:90px"></label><label class="sub">Số PAY / BNK<br><input id="fP" style="width:150px" placeholder="PAY01573 hoặc PH/BNK…"></label><button class="btn" id="fOk">💾 Lưu Lại</button><button class="btn" id="fNo">Hủy</button></div>`;
     f.querySelector("#fNo").onclick=()=>{f.hidden=true};
+    f.querySelector("#fN").style.textTransform="uppercase";
+    f.querySelector("#fC").onchange=e=>{const n=f.querySelector("#fCn");n.hidden=e.target.value!=="__new";if(!n.hidden)n.focus()};
     f.querySelector("#fOk").onclick=()=>{
-      const ncc=f.querySelector("#fN").value.trim(),amt=+String(f.querySelector("#fA").value).replace(/[^\d-]/g,"")  /* VND: bỏ dấu chấm/phẩy ngăn cách nghìn */;
+      const ncc=KU(f.querySelector("#fN").value),amt=+String(f.querySelector("#fA").value).replace(/[^\d-]/g,"")  /* VND: bỏ dấu chấm/phẩy ngăn cách nghìn */;
       if(!ncc||!amt){toast("Nhập người thụ hưởng và số tiền.",true);return}
       const id="m-"+Date.now().toString(36),pay=String(f.querySelector("#fP").value).trim();
-      ktnhS.manual.push({id,ncc,amt,code:f.querySelector("#fC").value.trim().toUpperCase(),pay:pay,d:f.querySelector("#fD").value||ktnhToday()});
+      ktnhS.manual.push({id,ncc,amt,code:KU(f.querySelector("#fC").value==="__new"?f.querySelector("#fCn").value:f.querySelector("#fC").value),pay:pay,d:f.querySelector("#fD").value||ktnhToday()});
       ktnhS.ticks[id]={d:f.querySelector("#fD").value||ktnhToday(),cv:f.querySelector("#fV").value.trim()}; // dòng tự nhập mặc định đã tick để xuất
       save();f.hidden=true;ktnhSt.stt="";ktnhSt.q="";m.querySelector("#kQ").value="";fillFilters();fill();toast("Đã thêm dòng tự nhập"+(ghReady()?" (đang lưu lên GitHub)":" (chỉ lưu trên máy này)"));
     };
@@ -6076,14 +6080,14 @@ function finRows(){
   const gap=(a,b)=>a==null?"":Math.max(0,Math.round(((b==null?today:b)-a)/864e5));
   const mrow=ktnhS.manual.map(x=>{ // dòng tự nhập (chưa đối chiếu Odoo): chỉ có ngày nhận chứng từ nên chỉ tính số ngày chờ Phòng TC
     const t=(ktnhS.ticks||{})[x.id],tkD=t&&/^\d{4}-\d\d-\d\d/.test(t.d||"")?Date.UTC(+t.d.slice(0,4),+t.d.slice(5,7)-1,+t.d.slice(8,10)):null;
-    return {id:x.id,man:true,no:String(x.pay!=null&&x.pay!==""?x.pay:""),ncc:x.ncc||"",amt:+x.amt||0,code:x.code||"",st:"Tự nhập",cu:"",req:null,dKtt:"",dCtt:"",dKn:"",cho:tkD==null?"":gap(tkD,null),tk:tkD,paid:false,tp:null,ktt:null,kn:null,pd:null}});
+    return {id:x.id,man:true,no:String(x.pay!=null&&x.pay!==""?x.pay:""),ncc:KU(x.ncc),amt:+x.amt||0,code:KU(x.code),st:"Tự nhập",cu:"",req:null,dKtt:"",dCtt:"",dKn:"",cho:tkD==null?"":gap(tkD,null),tk:tkD,paid:false,tp:null,ktt:null,kn:null,pd:null}});
   return mrow.concat(ktnhS.items.map(x=>{
     const h=x.h||{},req=vn(h.req)||(x.dt?new Date(x.dt+"Z"):null),tp=vn(h.tp),kt=vn(h.ktt),kn=vn(h.ktnh),pd=vn(h.paid);
     const st=x.st||"",dReq=day(req),dTp=day(tp),dKt=day(kt),dKn=day(kn),dPd=day(pd);
     const tk=(ktnhS.ticks||{})[String(x.id)],tkD=tk&&/^\d{4}-\d\d-\d\d/.test(tk.d||"")?Date.UTC(+tk.d.slice(0,4),+tk.d.slice(5,7)-1,+tk.d.slice(8,10)):null;
     const paid=/đã thanh toán|hủy|huỷ|cancel|từ chối/i.test(st);
     const at=n=>st===n; // còn đang ở trạng thái đó -> tính đến hôm nay
-    return {id:x.id,no:x.no||"",ncc:x.ncc||"",amt:+x.amt||0,code:x.code||"",st,cu:x.cu||"",req:dReq,
+    return {id:x.id,no:x.no||"",ncc:KU(x.ncc),amt:+x.amt||0,code:KU(x.code),st,cu:x.cu||"",req:dReq,
       dKtt:dTp==null?"":gap(dTp,dKt!=null?dKt:(at("KTT duyệt")?null:dTp)),   // dừng ở “KTT duyệt” (kể từ TP duyệt)
       dCtt:dKt==null?"":gap(dKt,dKn!=null?dKn:(at("Chờ thanh toán")?null:dKt)), // dừng ở “Chờ thanh toán” (kể từ KTT duyệt)
       dKn:dKn==null?"":gap(dKn,dPd!=null?dPd:(at("KTNH xác nhận")?null:dKn)),  // dừng ở “KTNH xác nhận”
