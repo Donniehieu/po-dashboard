@@ -995,8 +995,8 @@ th {
   transition: background 0.15s, color 0.15s;
 }
 th:hover { color: var(--ink); background: var(--soft); }
-/* kẻ mờ giữa các cột ở mọi bảng (trừ dạng thẻ trên điện thoại) */
-table:not(.cardtbl) th:not(:last-child), table:not(.cardtbl) td:not(:last-child) { border-right: 1px solid var(--line); }
+/* kẻ mờ giữa các cột ở mọi bảng (dạng thẻ trên điện thoại được bỏ ở media query) */
+th:not(:last-child), td:not(:last-child) { border-right: 1px solid var(--line); }
 
 td.num {
   text-align: right;
@@ -1674,6 +1674,7 @@ table.mini th {
 table.mini tr.click { cursor: pointer; }
 table.mini tr.click:hover td { background: var(--soft); }
 table.hist td { vertical-align: top; }
+.chtog { margin: 4px 0 8px; }
 /* Bảng Xuất cho KTNH & Báo cáo Phòng TC: căn giữa (ngang + dọc), kẻ mờ giữa các cột */
 #kTbl th, #kTbl td, #fTbl th, #fTbl td { vertical-align: middle !important; text-align: center !important; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
 #kTbl th.num, #kTbl td.num, #fTbl th:nth-child(3), #fTbl td:nth-child(3) { text-align: right !important; }
@@ -2036,6 +2037,7 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
   /* Mobile Card View for Tables */
   .tablewrap.cards { max-height: none; border: 0; background: none; overflow: visible; }
   table.cardtbl, table.cardtbl tbody { display: block; }
+  table.cardtbl th, table.cardtbl td { border-right: 0 !important; }
   table.cardtbl thead { display: none; }
   table.cardtbl tr {
     display: grid;
@@ -4822,13 +4824,13 @@ function renderTabs(){
   const t=$("#tabs");t.hidden=false;
   const on=k=>state.active===k?"on":"";
   // Thứ tự: Tổng quan, Ưu tiên, CV theo ngày, Nhà cung cấp, Công nợ NCC, Công nợ Ms Thủy, Công nợ Hiếu, PO, Phiếu thanh toán, Bảng kê TT, (sheet khác), Lịch sử
-  const rankSheet=sh=>{const n=norm(sh.name);return sh.ext?13:/^cv theo ngày/.test(n)?3:IS_DS(sh.name)?5:/^công nợ ms thủy/.test(n)?6:/^công nợ hiếu/.test(n)?7:sh.wf?8:sh.pay?9:/^bảng kê tt vận chuyển/.test(n)?10:/^bảng kê tt đơn hàng/.test(n)?11:12};
+  const rankSheet=sh=>{const n=norm(sh.name);return sh.ext?13:/^cv theo ngày/.test(n)?3:IS_DS(sh.name)?5:/^công nợ ms thủy/.test(n)?6:/^công nợ hiếu/.test(n)?7:sh.wf?8:sh.pay?9:/^thông tin thanh toán/.test(n)?9.5:/^bảng kê tt vận chuyển/.test(n)?10:/^bảng kê tt đơn hàng/.test(n)?11:12};
   const items=[{r:0,h:`<button data-i="overview" class="${on("overview")}">Tổng quan</button>`},{r:0.5,h:`<button data-i="today" class="${on("today")}">🎯 Việc hôm nay<span class="n">${tdCount()}</span></button>`},{r:20,h:`<button data-i="history" class="${on("history")}">🕘 Lịch sử</button>`}];
   if(state.sheets.some(s=>s.wf))items.push({r:0.7,h:`<button data-i="po360" class="${on("po360")}">🔎 PO 360°</button>`});
   if(state.sheets.some(s=>s.wf))items.push({r:3.5,h:`<button data-i="report" class="${on("report")}">📝 Báo cáo công việc</button>`});
   if(state.sheets.some(s=>s.wf))items.push({r:4,h:`<button data-i="suppliers" class="${on("suppliers")}">🏭 Nhà cung cấp</button>`});
   if(state.sheets.some(s=>s.wf)){const dn=dueTtRows().rows.length;items.push({r:4.5,h:`<button data-i="duett" class="${on("duett")}" title="PO công nợ của NCC sắp / đã đến hạn thanh toán (hạn = ngày nhập kho + số ngày công nợ của NCC)">⏰ Đến hạn TT<span class="n">${dn}</span></button>`})}
-  items.push({r:0.8,h:`<button data-i="clock" class="${on("clock")}">🕐 Đồng hồ</button>`});
+  items.push({r:12,h:`<button data-i="clock" class="${on("clock")}">🕐 Đồng hồ</button>`}); // gom vào “Khác”
   {const nu=notifUnread();items.push({r:19.5,h:`<button data-i="notif" class="${on("notif")}">🔔 Thông báo<span class="n" id="notifBadge" ${nu?"":"hidden"}>${nu}</span></button>`})}
   state.sheets.forEach((s,i)=>items.push({r:rankSheet(s),h:`<button data-i="${i}" class="${on(i)}">${esc(s.name)}<span class="n">${s.rows.length}</span></button>`}));
   if(!state.nsSheet&&state.sheets.length)items.push({r:13,h:`<button data-i="nsload" title="Dữ liệu từ NetSuite (file riêng Netsuite_data.xlsx, tải khi bấm lần đầu)">📊 Netsuite Data</button>`});
@@ -5228,6 +5230,7 @@ function qctx(){ // tra cứu PO theo mã (dùng cho nút của tab Phiếu than
 }
 const noteLines=v=>String(v??"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean);
 const noteTop=v=>{const l=noteLines(v);return l.length?l[0].replace(NOTE_STAMP,""):""};
+const SENT_TP=l=>/^đã gửi\s*(duyệt|tp\s*duyệt)/i.test(l); // “Đã gửi duyệt TT cho TP” hoặc ghi tay “Đã gửi TP duyệt”
 const isPre=(sh,r)=>sh.payIdx!=null&&isPay(r.v[sh.payIdx]);
 const inWf=(...n)=>(sh,r)=>!r.done&&n.includes(r.wf);
 const colBy=(sh,re)=>{const c=sh.cols.find(c=>re.test(c.name.trim()));return c?c.idx:null};
@@ -5250,9 +5253,9 @@ const QUEUES={
     {k:"mrp",l:"🏭 Liên quan lệnh SX",h:"PO đang cấp NVL cho lệnh sản xuất đang thiếu hàng (dù gấp hay không); cần bật “Kế hoạch sản xuất” và đồng bộ Odoo",tone:"warn",t:(sh,r)=>!r.done&&!!mrpOf(r.v[sh.title])}
   ],
   pay:[
-    {k:"nosent",l:"Chưa gửi duyệt cho TP",h:"Phiếu chưa thanh toán, chưa quá hạn và chưa có dòng “Đã gửi duyệt TT cho TP” — cần In Đề nghị thanh toán (phiếu đã quá hạn tính ở “Quá hạn cần nhắc KT”)",t:(sh,r)=>!r.done&&r.st!=="overdue"&&sh.payNoteIdx!=null&&!noteLines(r.v[sh.payNoteIdx]).some(l=>l.replace(NOTE_STAMP,"").startsWith(PROGRESS_SENT))},
-    {k:"sent",l:"Đã gửi duyệt, chờ TP",h:"Dòng mới nhất của Theo dõi tiến độ là “Đã gửi duyệt TT cho TP”",t:(sh,r)=>!r.done&&sh.payNoteIdx!=null&&noteTop(r.v[sh.payNoteIdx]).startsWith(PROGRESS_SENT)},
-    {k:"late",l:"Quá hạn cần nhắc KT",h:"Chưa thanh toán, quá hạn và chưa gửi duyệt cho TP",tone:"bad",t:(sh,r)=>r.st==="overdue"&&!(sh.payNoteIdx!=null&&noteTop(r.v[sh.payNoteIdx]).startsWith(PROGRESS_SENT))},
+    {k:"nosent",l:"Chưa gửi duyệt cho TP",h:"Phiếu chưa thanh toán, chưa quá hạn và chưa có dòng “Đã gửi duyệt TT cho TP” — cần In Đề nghị thanh toán (phiếu đã quá hạn tính ở “Quá hạn cần nhắc KT”)",t:(sh,r)=>!r.done&&r.st!=="overdue"&&sh.payNoteIdx!=null&&!noteLines(r.v[sh.payNoteIdx]).some(l=>SENT_TP(l.replace(NOTE_STAMP,"")))},
+    {k:"sent",l:"Đã gửi duyệt, chờ TP",h:"Dòng mới nhất của Theo dõi tiến độ là “Đã gửi duyệt TT cho TP”",t:(sh,r)=>!r.done&&sh.payNoteIdx!=null&&SENT_TP(noteTop(r.v[sh.payNoteIdx]))},
+    {k:"late",l:"Quá hạn cần nhắc KT",h:"Chưa thanh toán, quá hạn và chưa gửi duyệt cho TP",tone:"bad",t:(sh,r)=>r.st==="overdue"&&!(sh.payNoteIdx!=null&&SENT_TP(noteTop(r.v[sh.payNoteIdx])))},
     {k:"ktnh",l:"Chờ KTNH thanh toán",h:"Trạng thái Odoo: KTNH xác nhận",t:(sh,r)=>!r.done&&sh.payOdooIdx!=null&&/ktnh/.test(wfn(r.v[sh.payOdooIdx]))},
     {k:"check",l:"⚠ Kiểm tra",h:"Số đã là BNK nhưng Odoo chưa báo đã thanh toán",tone:"warn",t:(sh,r)=>sh.payStIdx!=null&&wfn(r.v[sh.payStIdx])==="⚠ kiểm tra"},
     {k:"paidpo",l:"Đã TT, PO chưa chuyển",h:"Phiếu đã thanh toán (BNK) nhưng PO liên quan chưa tới Chờ gửi UNC / Hoàn thành",t:(sh,r)=>{
@@ -5298,7 +5301,7 @@ function renderSheet(sh){
   const dateOpts=sh.dates.map(c=>`<option value="${c.idx}" ${c.idx===sh.dueIdx?"selected":""}>${esc(colLabel(c))}</option>`).join("");
   $("#main").innerHTML=`
     <div class="toolbar">
-      <input type="search" id="q" placeholder="Tìm kiếm trong sheet…" value="${esc(u.search)}">
+      <input type="search" id="q" placeholder="Tìm kiếm trong sheet…" value="${esc(u.search)}"><button class="btn sm" id="btnClearAll" title="Bỏ toàn bộ bộ lọc, ô tìm kiếm và nhóm đang chọn">✕ Bỏ lọc dữ liệu</button>
       ${sh.cat.length?`<label class="sub">Cột tiến độ <select id="selProg"><option value="">(không)</option>${catOpts}</select></label>`:""}
       ${sh.dates.length?`<label class="sub">Cột hạn <select id="selDue"><option value="">(không)</option>${dateOpts}</select></label>`:""}
       ${sh.money?`<span class="seg" id="seg"><button data-m="count" class="${u.metric==="count"?"on":""}">Đếm dòng</button><button data-m="sum" class="${u.metric==="sum"?"on":""}">Theo ${esc(colLabel(sh.money))}</button></span>`:""}
@@ -5313,6 +5316,7 @@ function renderSheet(sh){
   attachSug($("#q"),"sug-sheet",sheetSugVals(sh));
   $("#q").oninput=e=>{u.search=e.target.value.trim().toLowerCase();u.shown=100;renderDyn(sh)};
   if(IS_DS(sh.name))nccDebtBind();
+  $("#btnClearAll").onclick=()=>{u.search="";u.filters={};u.cf={};u.noteGrp=null;u.special=null;u.queue=null;u.range=null;u.shown=100;$("#q").value="";if(IS_DS(sh.name)){if($("#dbtQ"))$("#dbtQ").value="";if(typeof nccDebtFilter==="function")nccDebtFilter("")}renderDyn(sh)};
   const sp=$("#selProg");if(sp)sp.onchange=e=>{sh.progIdx=e.target.value===""?null:+e.target.value;u.special=null;setStatus(sh);renderDyn(sh);updateChrome()};
   const sd=$("#selDue");if(sd)sd.onchange=e=>{sh.dueIdx=e.target.value===""?null:+e.target.value;u.special=null;u.range=null;setStatus(sh);renderDyn(sh);updateChrome()};
   const seg=$("#seg");if(seg)seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{u.metric=b.dataset.m;seg.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));renderDyn(sh)});
@@ -5473,7 +5477,9 @@ function renderDyn(sh,keep,anchor){
   }
   html+=`</div>`;
   // biểu đồ
-  html+=`<div class="grid panels">`;
+  const chCol=sh.wf||sh.pay||IS_DS(sh.name),chOpen=!chCol||store.get("qlcv:charts:"+sh.name)!==0;
+  if(chCol)html+=`<div class="chtog"><button class="btn sm" data-chtog>${chOpen?"▾ Thu gọn biểu đồ":"▸ Mở biểu đồ"}</button></div>`;
+  if(chOpen){html+=`<div class="grid panels">`;
   if(sh.progIdx!=null){
     const f2=rowsFor(sh,sh.progIdx),cvd=sh.checklist&&/^cv theo ngày/.test(norm(sh.name));const d=f2.filter(r=>cvd?ckDone(sh,r):sh.wf?r.done:isDoneVal(r.v[sh.progIdx])).length;
     const pc=sh.cols.find(c=>c.idx===sh.progIdx);
@@ -5484,11 +5490,12 @@ function renderDyn(sh,keep,anchor){
     html+=`<div class="card"><h3>${esc(c.name)}</h3>${barsHtml(sh,c.idx,rowsFor(sh,c.idx),u.metric)}</div>`}
   if(sh.pay&&sh.ghiIdx!=null)html+=payNoteCard(sh,rowsFor(sh,"noteGrp"));
   if(sh.dueIdx!=null)html+=timeline(sh,rowsFor(sh,"range")).replace('class="card"','class="card" style="grid-column:1/-1"');
-  html+=`</div>`;
+  html+=`</div>`}
   html+=`<div id="tbl"></div>`;
   morphInto(dyn,html); // chỉ cập nhật phần thay đổi
   // sự kiện
   dyn.querySelectorAll(".bar").forEach(b=>b.onclick=()=>{const c=b.dataset.c,v=b.dataset.v;if(u.filters[c]===v)delete u.filters[c];else u.filters[c]=v;u.shown=100;renderDyn(sh)});
+  dyn.querySelectorAll("[data-chtog]").forEach(b=>b.onclick=()=>{store.set("qlcv:charts:"+sh.name,chOpen?0:1);renderDyn(sh)});
   dyn.querySelectorAll("[data-ng]").forEach(b=>b.onclick=()=>{const v=b.dataset.ng;u.noteGrp=u.noteGrp===v?null:v;u.shown=100;renderDyn(sh)});
   dyn.querySelectorAll(".tb").forEach(g=>g.onclick=()=>{const f=new Date(+g.dataset.from),t=new Date(+g.dataset.to);
     if(u.range&&+u.range.from===+f)u.range=null;else u.range={from:f,to:t};u.shown=100;renderDyn(sh)});
@@ -6009,7 +6016,7 @@ async function openKtnh(){
       <label class="sub" title="Đọc lại toàn bộ phiếu từ Odoo thay vì chỉ phiếu mới/đổi"><input type="checkbox" id="kFull"> đọc lại toàn bộ</label><button class="btn" id="kSync">🔄 Đồng bộ PAY</button><button class="btn" id="kClose">✕ Đóng</button></div>
     <div class="sub" id="kBar" style="margin:4px 0 8px"></div>
     <div class="sub" style="margin:0 0 10px">Tất cả phiếu chi NCC của mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất (mọi trạng thái). Tick để chọn gửi KTNH; <b>Ngày nhận chứng từ = ngày bạn tick</b>. Mã CV nhập tay. Tick, Mã CV và dòng tự nhập được lưu lên git.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="kQ" placeholder="Tìm số PAY, NCC, số tiền…" style="min-width:240px"><select id="kCo"></select><select id="kSt"></select><label class="sub"><input type="checkbox" id="kOnly"> chỉ đã tick</label><span style="flex:1"></span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="kQ" placeholder="Tìm số PAY, NCC, số tiền…" style="min-width:240px"><button class="btn sm" id="kClr" title="Bỏ toàn bộ bộ lọc và ô tìm kiếm">✕ Bỏ lọc dữ liệu</button><select id="kCo"></select><select id="kSt"></select><label class="sub"><input type="checkbox" id="kOnly"> chỉ đã tick</label><span style="flex:1"></span>
       <button class="btn" id="kAdd">＋ Thêm thủ công</button><button class="btn" id="kAll">☑ Chọn tất cả đang lọc</button><button class="btn" id="kNone">☐ Bỏ chọn tất cả</button><button class="btn" id="kExp" style="font-weight:700">⬇ Xuất Excel</button></div>
     <div id="kForm" hidden class="card" style="margin:0 0 10px"></div>
     <div class="tablewrap" style="max-height:60vh;overflow:auto"><table class="hist" id="kTbl"></table></div></div>`;
@@ -6027,9 +6034,11 @@ async function openKtnh(){
     const cos=[...cnt(x=>x.code||"?")].sort(),sts=[...cnt(x=>x.st)].sort((a,b)=>b[1]-a[1]);
     m.querySelector("#kCo").innerHTML=opt(cos.map(([v,n])=>[v,`${v} (${n})`]),"Tất cả công ty");
     m.querySelector("#kSt").innerHTML=opt([["__wait","Đang chờ (Chờ TT + KTNH xác nhận)"]].concat(sts.map(([v,n])=>[v,`${v} (${n})`])),"Mọi trạng thái");
-    m.querySelector("#kCo").value=ktnhSt.co;m.querySelector("#kSt").value=ktnhSt.stt};
+    m.querySelector("#kCo").value=ktnhSt.co;m.querySelector("#kSt").value=ktnhSt.stt;
+    attachSug(m.querySelector("#kQ"),"sug-ktnh",all.flatMap(x=>[x.no,x.cur,x.ncc]))}; // gợi ý khi gõ: số PAY, NCC
   m.querySelector("#kCo").onchange=e=>{ktnhSt.co=e.target.value;ktnhSt.shown=200;fill()};
   m.querySelector("#kSt").onchange=e=>{ktnhSt.stt=e.target.value;ktnhSt.shown=200;fill()};
+  m.querySelector("#kClr").onclick=()=>{ktnhSt.co="";ktnhSt.q="";ktnhSt.stt="";ktnhSt.only=false;ktnhSt.shown=200;m.querySelector("#kQ").value="";m.querySelector("#kOnly").checked=false;m.querySelector("#kCo").value="";m.querySelector("#kSt").value="";fill()};
   m.querySelector("#kQ").value=ktnhSt.q;m.querySelector("#kQ").oninput=e=>{ktnhSt.q=e.target.value.trim().toLowerCase();ktnhSt.shown=200;fill()};
   m.querySelector("#kOnly").checked=ktnhSt.only;m.querySelector("#kOnly").onchange=e=>{ktnhSt.only=e.target.checked;fill()};
   const shown=()=>{const t=ktnhS.ticks;return ktnhAll().filter(x=>(!ktnhSt.co||(x.code||"?")===ktnhSt.co)&&(!ktnhSt.stt||(ktnhSt.stt==="__wait"?(KTNH_WAIT.includes(x.st)||x.man):x.st===ktnhSt.stt))&&(!ktnhSt.only||t[x.id])&&(!ktnhSt.q||(x.no+" "+(x.cur||"")+" "+x.ncc+" "+(x.note||"")).toLowerCase().includes(ktnhSt.q)||qAmt(ktnhSt.q,x.amt)))};
@@ -6037,7 +6046,7 @@ async function openKtnh(){
     const t=ktnhS.ticks,all=ktnhAll(),L=shown(),sel=all.filter(x=>t[x.id]),sum=sel.reduce((a,x)=>a+x.amt,0);
     m.querySelector("#kInfo").textContent=`${L.length}/${all.length} phiếu · đã chọn ${sel.length} · tổng ${fmtN(sum)} đ`;bar();
     const tb=m.querySelector("#kTbl"),V=L.slice(0,ktnhSt.shown),dd=s=>{const x=String(s||"");return /^\d{4}-\d\d-\d\d/.test(x)?x.slice(0,10).split("-").reverse().join("/"):x};
-    tb.innerHTML=`<thead><tr><th></th><th>Số PAY</th><th>Người thụ hưởng (NCC)</th><th class="num">Số tiền</th><th>Mã TK nguồn</th><th>Trạng thái</th><th>Ngày lập</th><th>Mã CV</th><th>Ngày nhận chứng từ</th></tr></thead><tbody>`+(V.length?V.map(x=>`<tr data-k="${esc(x.id)}"><td><input type="checkbox" data-kc="${esc(x.id)}" ${t[x.id]?"checked":""}></td><td><b>${esc(x.no||"—")}</b>${x.cur&&x.cur!==x.no?`<div class="sub" title="Số chứng từ hiện tại trên Odoo">${esc(x.cur)}</div>`:""}${x.man?` <span class="chip" style="--c:#7c3aed">tự nhập</span>`:""}</td><td>${esc(x.ncc)}${x.note?`<div class="sub">${esc(x.note)}</div>`:""}</td><td class="num">${fmtN(x.amt)}</td><td><span class="chip" style="--c:#2563eb" title="${esc(x.co)}">${esc(x.code||"?")}</span></td><td>${esc(x.st)}</td><td>${esc(dd(x.dt))}</td><td><input data-kcv="${esc(x.id)}" value="${esc((t[x.id]||{}).cv||"")}" ${t[x.id]?"":"disabled"} style="width:90px" placeholder="Mã CV"></td><td>${t[x.id]?esc(dd(t[x.id].d)):""}${x.man?` <button class="btn sm" data-kdel="${esc(x.id)}" title="Xóa dòng tự nhập">🗑</button>`:""}</td></tr>`).join(""):`<tr><td colspan="9" class="sub">${all.length?"Không có phiếu khớp bộ lọc.":"Chưa có dữ liệu. Bấm “🔄 Đồng bộ PAY”."}</td></tr>`)+"</tbody>"+(L.length>V.length?`<tfoot><tr><td colspan="9"><button class="btn" id="kMore">Hiện thêm (${L.length-V.length})</button></td></tr></tfoot>`:"");
+    tb.innerHTML=`<thead><tr><th title="Tick = đã nhận đề nghị thanh toán (ĐNTT); ngày tick là Ngày nhận chứng từ">Đã nhận ĐNTT</th><th>Số PAY</th><th>Người thụ hưởng (NCC)</th><th class="num">Số tiền</th><th>Mã TK nguồn</th><th>Trạng thái</th><th>Ngày lập</th><th>Mã CV</th><th>Ngày nhận chứng từ</th></tr></thead><tbody>`+(V.length?V.map(x=>`<tr data-k="${esc(x.id)}"><td><input type="checkbox" data-kc="${esc(x.id)}" ${t[x.id]?"checked":""}></td><td><b>${esc(x.no||"—")}</b>${x.cur&&x.cur!==x.no?`<div class="sub" title="Số chứng từ hiện tại trên Odoo">${esc(x.cur)}</div>`:""}${x.man?` <span class="chip" style="--c:#7c3aed">tự nhập</span>`:""}</td><td>${esc(x.ncc)}${x.note?`<div class="sub">${esc(x.note)}</div>`:""}</td><td class="num">${fmtN(x.amt)}</td><td><span class="chip" style="--c:#2563eb" title="${esc(x.co)}">${esc(x.code||"?")}</span></td><td>${esc(x.st)}</td><td>${esc(dd(x.dt))}</td><td><input data-kcv="${esc(x.id)}" value="${esc((t[x.id]||{}).cv||"")}" ${t[x.id]?"":"disabled"} style="width:90px" placeholder="Mã CV"></td><td>${t[x.id]?esc(dd(t[x.id].d)):""}${x.man?` <button class="btn sm" data-kdel="${esc(x.id)}" title="Xóa dòng tự nhập">🗑</button>`:""}</td></tr>`).join(""):`<tr><td colspan="9" class="sub">${all.length?"Không có phiếu khớp bộ lọc.":"Chưa có dữ liệu. Bấm “🔄 Đồng bộ PAY”."}</td></tr>`)+"</tbody>"+(L.length>V.length?`<tfoot><tr><td colspan="9"><button class="btn" id="kMore">Hiện thêm (${L.length-V.length})</button></td></tr></tfoot>`:"");
     tb.querySelectorAll("[data-kc]").forEach(c=>c.onchange=()=>{const k=c.dataset.kc;if(c.checked)ktnhS.ticks[k]={d:ktnhToday(),cv:(ktnhS.ticks[k]||{}).cv||""};else{delete ktnhS.ticks[k];(ktnhS.untick=ktnhS.untick||{})[k]=1}save();fill()});
     tb.querySelectorAll("[data-kcv]").forEach(i=>i.onchange=()=>{const k=i.dataset.kcv;if(ktnhS.ticks[k]){ktnhS.ticks[k].cv=i.value.trim();save()}});
     tb.querySelectorAll("[data-kdel]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();if(!confirm("Xóa dòng tự nhập này?"))return;const k=b.dataset.kdel;ktnhS.manual=ktnhS.manual.filter(x=>x.id!==k);delete ktnhS.ticks[k];save();fillFilters();fill()});
@@ -6110,7 +6119,7 @@ async function openFinRep(){
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">📊 Báo cáo PAY – Phòng tài chính</h3><span style="flex:1"></span><button class="btn" id="fSync">🔄 Đồng bộ PAY</button><button class="btn" id="fClose">✕ Đóng</button></div>
     <div class="sub" id="fBar" style="margin:4px 0 8px"></div>
     <div class="sub" style="margin:0 0 10px"><b>Số ngày chờ Phòng TC TT</b> = từ Ngày nhận chứng từ (ngày tick ở bảng xuất KTNH) đến ngày xuất file hôm nay; phiếu chưa tick thì để trống. Mặc định chỉ hiện phiếu chưa thanh toán. Số ngày dừng tính theo ngày lịch (giờ VN) từ lịch sử phê duyệt Odoo; bước còn đang dừng thì tính đến hôm nay. <b>Dừng ở KTT duyệt</b> = từ lúc TP duyệt đến khi KTT duyệt · <b>Dừng ở Chờ thanh toán</b> = từ lúc KTT duyệt đến khi chuyển sang Chờ KTNH xác nhận · <b>Dừng ở KTNH xác nhận</b> = đến khi Đã thanh toán.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="fQ" placeholder="Tìm số PAY, NCC, số tiền… (mọi trạng thái)" style="min-width:260px"><select id="fCo"></select><select id="fSt"></select><select id="fCu"></select><span style="flex:1"></span><button class="btn" id="fExp" style="font-weight:700">⬇ Xuất Excel</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="fQ" placeholder="Tìm số PAY, NCC, số tiền… (mọi trạng thái)" style="min-width:260px"><button class="btn sm" id="fClr" title="Bỏ toàn bộ bộ lọc và ô tìm kiếm">✕ Bỏ lọc dữ liệu</button><select id="fCo"></select><select id="fSt"></select><select id="fCu"></select><span style="flex:1"></span><button class="btn" id="fExp" style="font-weight:700">⬇ Xuất Excel</button></div>
     <div class="tablewrap" style="max-height:62vh;overflow:auto"><table class="hist" id="fTbl"></table></div></div>`;
   document.body.appendChild(m);
   const close=()=>{m.remove();ktnhFill=null;ktnhRefreshBar=()=>{}};
@@ -6118,23 +6127,28 @@ async function openFinRep(){
   ktnhLoadLocal();
   const dd=v=>v==null||v===""?"":new Date(v).toISOString().slice(0,10).split("-").reverse().join("/");
   const OPEN=["Chờ phê duyệt","KTT duyệt","Chờ thanh toán","KTNH xác nhận"];
-  const view=()=>finRows().filter(x=>(!finSt.co||(x.code||"?")===finSt.co)&&(!finSt.cu||x.cu===finSt.cu)&&(!finSt.stt||finSt.q||(finSt.stt==="__open"?!x.paid:x.st===finSt.stt))&&(!finSt.q||finQ(x)));
+  // ex = bộ lọc được bỏ qua khi đếm (đếm theo kiểu facet: số liệu của từng ô chọn phản ánh các điều kiện còn lại đang lọc)
+  const view=ex=>finRows().filter(x=>(ex==="co"||!finSt.co||(x.code||"?")===finSt.co)&&(ex==="cu"||!finSt.cu||x.cu===finSt.cu)&&(ex==="st"||!finSt.stt||finSt.q||(finSt.stt==="__open"?!x.paid:x.st===finSt.stt))&&(!finSt.q||finQ(x)));
   const opts=(arr,first)=>`<option value="">${first}</option>`+arr.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("");
-  const filters=()=>{const R=finRows(),cnt=f=>{const mp=new Map();R.forEach(x=>mp.set(f(x),(mp.get(f(x))||0)+1));return [...mp].sort((a,b)=>b[1]-a[1])};
-    m.querySelector("#fCo").innerHTML=opts(cnt(x=>x.code||"?").map(([v,n])=>[v,`${v} (${n})`]),"Mọi công ty");
-    m.querySelector("#fSt").innerHTML=opts([["__open","Chưa thanh toán (tự lọc)"]].concat(cnt(x=>x.st).map(([v,n])=>[v,`${v} (${n})`])),"Mọi trạng thái");
-    m.querySelector("#fCu").innerHTML=opts(cnt(x=>x.cu).filter(([v])=>v).map(([v,n])=>[v,`${v} (${n})`]),"Mọi người lập");
-    m.querySelector("#fCo").value=finSt.co;m.querySelector("#fSt").value=finSt.stt;m.querySelector("#fCu").value=finSt.cu};
+  const filters=noSug=>{
+    const cnt=(ex,f,keep)=>{const mp=new Map();view(ex).forEach(x=>mp.set(f(x),(mp.get(f(x))||0)+1));if(keep&&!mp.has(keep))mp.set(keep,0);return [...mp].sort((a,b)=>b[1]-a[1])};
+    const nOpen=view("st").filter(x=>!x.paid).length;
+    m.querySelector("#fCo").innerHTML=opts(cnt("co",x=>x.code||"?",finSt.co).map(([v,n])=>[v,`${v} (${n})`]),"Mọi công ty");
+    m.querySelector("#fSt").innerHTML=opts([["__open",`Chưa thanh toán (tự lọc) (${nOpen})`]].concat(cnt("st",x=>x.st,finSt.stt&&finSt.stt!=="__open"?finSt.stt:"").filter(([v])=>v!=="").map(([v,n])=>[v,`${v} (${n})`])),"Mọi trạng thái");
+    m.querySelector("#fCu").innerHTML=opts(cnt("cu",x=>x.cu,finSt.cu).filter(([v])=>v).map(([v,n])=>[v,`${v} (${n})`]),"Mọi người lập");
+    m.querySelector("#fCo").value=finSt.co;m.querySelector("#fSt").value=finSt.stt;m.querySelector("#fCu").value=finSt.cu;
+    if(!noSug)attachSug(m.querySelector("#fQ"),"sug-fin",finRows().flatMap(x=>[x.no,x.ncc]))};
   const fill=()=>{const L=view(),V=L.slice(0,finSt.shown),sum=L.reduce((a,x)=>a+x.amt,0),nh=ktnhS.items.length&&!ktnhS.items.some(x=>x.h&&Object.keys(x.h).length);
     m.querySelector("#fBar").textContent=(nh?"⚠ Dữ liệu chưa có mốc chuyển trạng thái: bấm “🔄 Đồng bộ PAY” (tick “đọc lại toàn bộ” ở bảng KTNH nếu cần). ":"")+`${L.length} phiếu · tổng ${fmtN(sum)} đ`+(ktnhS.synced?` · đồng bộ lúc ${new Date(ktnhS.synced.replace(" ","T")+"Z").toLocaleString("vi-VN")}`:"");
     const nn=v=>v===""?"":v+" ngày";
     m.querySelector("#fTbl").innerHTML=`<thead><tr><th>Số PAY</th><th>Người thụ hưởng</th><th>Số tiền</th><th>Mã nguồn</th><th>Trạng thái</th><th>Ngày lập đề nghị</th><th>Dừng ở KTT duyệt</th><th>Dừng ở Chờ thanh toán</th><th>Dừng ở KTNH xác nhận</th><th>Ngày nhận chứng từ (KTNH)</th><th>Số ngày chờ Phòng TC TT</th></tr></thead><tbody>`+
       (V.map(x=>`<tr><td>${x.man?esc(x.no||"(tự nhập)"):`<a href="${FIN_LINK}${esc(x.id)}" target="_blank" rel="noopener">${esc(x.no||x.id)}</a>`}</td><td>${esc(x.ncc)}</td><td style="text-align:right">${fmtN(x.amt)}</td><td>${esc(x.code)}</td><td>${esc(x.st)}</td><td>${dd(x.req)}</td><td style="text-align:right">${nn(x.dKtt)}</td><td style="text-align:right">${nn(x.dCtt)}</td><td style="text-align:right">${nn(x.dKn)}</td><td>${dd(x.tk)}</td><td style="text-align:right;font-weight:600">${nn(x.cho)}</td></tr>`).join("")||`<tr><td colspan="11" class="sub">Không có phiếu.</td></tr>`)+`</tbody>`+(L.length>V.length?`<tfoot><tr><td colspan="11"><button class="btn" id="fMore">Hiện thêm (còn ${L.length-V.length})</button></td></tr></tfoot>`:"");
     const mo=m.querySelector("#fMore");if(mo)mo.onclick=()=>{finSt.shown+=300;fill()}};
-  m.querySelector("#fCo").onchange=e=>{finSt.co=e.target.value;finSt.shown=300;fill()};
-  m.querySelector("#fSt").onchange=e=>{finSt.stt=e.target.value;finSt.shown=300;fill()};
-  m.querySelector("#fCu").onchange=e=>{finSt.cu=e.target.value;finSt.shown=300;fill()};
-  m.querySelector("#fQ").oninput=e=>{finSt.q=e.target.value.trim().toLowerCase();finSt.shown=300;fill()};
+  m.querySelector("#fCo").onchange=e=>{finSt.co=e.target.value;finSt.shown=300;filters();fill()};
+  m.querySelector("#fSt").onchange=e=>{finSt.stt=e.target.value;finSt.shown=300;filters();fill()};
+  m.querySelector("#fCu").onchange=e=>{finSt.cu=e.target.value;finSt.shown=300;filters();fill()};
+  m.querySelector("#fQ").oninput=e=>{finSt.q=e.target.value.trim().toLowerCase();finSt.shown=300;filters(true);fill()};
+  m.querySelector("#fClr").onclick=()=>{finSt.co="";finSt.cu="";finSt.stt="";finSt.q="";finSt.shown=300;m.querySelector("#fQ").value="";filters();fill()};
   m.querySelector("#fSync").onclick=async()=>{await ktnhSync(false);filters();fill()};
   m.querySelector("#fExp").onclick=()=>{const L=view();if(!L.length){toast("Không có phiếu để xuất.",true);return}
     const D=v=>v==null||v===""?"":new Date(v+12*36e5); // 12h trưa UTC: giữ đúng ngày khi định dạng
