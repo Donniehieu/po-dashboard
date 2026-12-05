@@ -6177,7 +6177,7 @@ async function openFinRep(){
     const box=m.querySelector("#fRem"),c=remCfg();
     box.innerHTML=`<div class="sub" style="margin:8px 0 10px">Lấy các phiếu <b>chưa thanh toán</b> theo bộ lọc <b>công ty</b> và <b>người lập</b> đang chọn ở trên (mặc định: Nguyễn Đức Hiếu). Phiếu đạt số ngày dừng ở chặng đó thì vào danh sách. Tin nhắn = <b>{xưng hô} {cụm từ hành động} {số PAY} {tình trạng} {lời kết}</b>. Trong ô tình trạng dùng <code>{n}</code> số phiếu, <code>{tong}</code> tổng tiền, <code>{ngay}</code> số ngày lâu nhất.</div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><label class="sub">Lời kết chung <input id="rEnd" value="${esc(c.end)}" style="width:220px"></label><button class="btn sm" id="rReset" title="Đặt lại toàn bộ cấu hình nhắc nhở về mặc định">↺ Mặc định</button></div>`+
-    REM_G.map(g=>`<div class="card" style="margin:0 0 12px" data-g="${g.id}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${g.ic} ${esc(g.t)}</b><span class="chip" style="--c:#2563eb" id="rc-${g.id}"></span><span class="sub" id="rs-${g.id}"></span><span style="flex:1"></span><button class="btn sm" data-both="${g.id}" style="font-weight:700" title="Sao chép cùng lúc tin nhắn và ảnh bảng, dán vào Zalo">📋 Sao chép tin nhắn + ảnh</button></div>
+    REM_G.map(g=>`<div class="card" style="margin:0 0 12px" data-g="${g.id}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${g.ic} ${esc(g.t)}</b><span class="chip" style="--c:#2563eb" id="rc-${g.id}"></span><span class="sub" id="rs-${g.id}"></span><span style="flex:1"></span><button class="btn sm" data-cp="${g.id}|msg" style="font-weight:700">📋 Sao chép tin nhắn</button><button class="btn sm" data-img="${g.id}|copy" style="font-weight:700" title="Vẽ bảng thành ảnh rồi sao chép, dán thẳng vào Zalo">🖼 Sao chép ảnh</button></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:flex-end">
         <label class="sub">Ngày ≥ <input type="number" min="0" data-k="days" value="${remVal(c,g,"days")}" style="width:60px"></label>
         <label class="sub">Xưng hô <input data-k="xh" value="${esc(remVal(c,g,"xh"))}" style="width:150px"></label>
@@ -6210,10 +6210,6 @@ async function openFinRep(){
       for(let k=0;k<=T.rows.length+1;k++){c.beginPath();c.moveTo(0,k*rh+.5);c.lineTo(W,k*rh+.5);c.stroke()}
       let x=0;for(let i=0;i<=cw.length;i++){c.beginPath();c.moveTo(x+.5,0);c.lineTo(x+.5,H);c.stroke();x+=cw[i]||0}
       return cv};
-    box.querySelectorAll("[data-both]").forEach(b=>b.onclick=()=>{const gid=b.dataset.both,T=remData[gid],msg=box.querySelector("#rm-"+gid).textContent;
-      if(!msg||!T||!T.rows.length)return toast("Chưa có phiếu nào để nhắc.",true);
-      if(!(navigator.clipboard&&window.ClipboardItem))return toast("Trình duyệt không cho sao chép ảnh, hãy dùng Chrome hoặc Edge qua https.",true);
-      remCanvas(T).toBlob(bl=>navigator.clipboard.write([new ClipboardItem({"image/png":bl,"text/plain":new Blob([msg],{type:"text/plain"})})]).then(()=>toast("Đã sao chép tin nhắn + ảnh. Dán vào Zalo bằng Ctrl+V (nếu Zalo chỉ nhận ảnh, dán tin nhắn riêng)."),e=>toast("Không sao chép được ("+e.message+").",true)),"image/png")});
     box.querySelectorAll("[data-img]").forEach(b=>b.onclick=()=>{const [gid,kind]=b.dataset.img.split("|"),T=remData[gid];
       if(!T||!T.rows.length)return toast("Chưa có phiếu nào để tạo ảnh.",true);
       const cv=remCanvas(T);
