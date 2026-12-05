@@ -1675,6 +1675,13 @@ table.mini tr.click { cursor: pointer; }
 table.mini tr.click:hover td { background: var(--soft); }
 table.hist td { vertical-align: top; }
 .chtog { margin: 4px 0 8px; }
+/* tab Đến hạn thanh toán: giữa, riêng cột Giá trị (4) căn phải; tab Nhà cung cấp: giữa, tên NCC trái, Giá trị đang mở (8) phải */
+table.duett th, table.duett td { text-align: center !important; vertical-align: middle !important; }
+table.duett th:nth-child(4), table.duett td:nth-child(4) { text-align: right !important; }
+table.duett tr[data-duet] td[colspan] { text-align: left !important; }
+table.suptb th, table.suptb td { text-align: center !important; vertical-align: middle !important; }
+table.suptb th:first-child, table.suptb td:first-child { text-align: left !important; }
+table.suptb th:nth-child(8), table.suptb td:nth-child(8) { text-align: right !important; }
 /* bảng dữ liệu chính: giữ giữa/middle, riêng cột tên công ty trái, số tiền phải */
 #tbl table th, #tbl table td { text-align: center; vertical-align: middle; }
 #tbl table td.num { text-align: center; }
@@ -5336,7 +5343,15 @@ function rowsFor(sh,except){
 
 /* căn lề cột ở bảng dữ liệu: mặc định giữa + middle; tên công ty/NCC căn trái; số tiền căn phải */
 const CO_RE=/nhà cung cấp|tên ncc|^ncc$|công ty|người thụ hưởng|khách hàng|đối tác/i;
-const colAl=(sh,c)=>(sh.money&&c.idx===sh.money.idx)?"al-r":CO_RE.test(String(c.name||"").trim())?"al-l":"";
+const colAl=(sh,c)=>{
+  const nm=String(c.name||"").trim();
+  if((sh.money&&c.idx===sh.money.idx)||/giá trị đang mở/i.test(nm))return "al-r";
+  if(CO_RE.test(nm))return "al-l";
+  if(sh.wf&&(c.idx===sh.noteIdx||c.idx===sh.ghiIdx||c.idx===sh.payIdx||/^nguồn/i.test(nm)))return "al-l"; // PO: nguồn, tiến độ hiện tại, ghi chú, số PAY/BNK
+  if(sh.checklist&&/^cv theo ngày/i.test(String(sh.name||"").normalize("NFC").trim())&&(c.idx===sh.title||/^tham chiếu$/i.test(nm)))return "al-l"; // CV theo ngày: tên việc, tham chiếu
+  if(sh.pay&&(/^diễn giải$|theo dõi tiến độ|^ghi chú$/i.test(nm)||c.idx===sh.ghiIdx||c.idx===sh.payMemoIdx))return "al-l"; // Phiếu thanh toán
+  return "";
+};
 function renderSheet(sh){
   if(sh.empty){$("#main").innerHTML=`<div class="card">Sheet <b>${esc(sh.name)}</b> không có dữ liệu dạng bảng để thống kê.</div>`;return}
   const u=sh.ui;
@@ -5615,7 +5630,7 @@ function renderTable(sh,fr){
         const edited=state.pending.has(pkey(si,r.n,c.idx));
         const sd=stuckDays(sh,r),stk=!r.done&&sd!=null&&sd>=STUCK()?`<span class="stk" title="Đã ở bước này ${sd} ngày (từ ${fmtD(r.v[sh.chgIdx])})">⏱ ${sd} ngày</span>`:"";
         const sg=sugDone(sh,r)?`<button class="sug" data-sug="${r.n}" title="Odoo báo đã nhận hết hàng và đã xuất hóa đơn. Bấm để duyệt hoàn thành PO này (ghi vào Lịch sử)">💡 Duyệt hoàn thành?</button>`:"";
-        h+=`<td class="wfnote ${edited?"ed":""}" data-l="Trạng thái (Note)" data-r="${r.n}" data-c="${c.idx}"><span class="stp"><button data-stp="${r.n}|-1" title="Lùi một bước" ${i>0||(i<0)?"":"disabled"}>◀</button><button class="nx" data-stp="${r.n}|1" title="${nx?"Chuyển sang: "+esc(nx):(i<0?"Trạng thái tự nhập: bấm để về bước đầu":"Đã ở bước cuối")}" ${nx||i<0?"":"disabled"}>▶</button></span><span class="chip" style="--c:${colorFor(r.wf)}" ${raw?"":`title="${r.raised?"Tự nâng theo trạng thái Odoo ("+esc(r.v[sh.rcIdx])+(sh.stIdx!=null&&r.v[sh.stIdx]?" / "+esc(r.v[sh.stIdx]):"")+")":"Tự gán theo trạng thái Odoo vì cột Note đang trống"}"`}>${esc(r.wf)}${raw?"":" *"}</span>${stk}${payBadges(sh,r)}${sg}</td>`;continue}
+        h+=`<td class="wfnote ${colAl(sh,c)} ${edited?"ed":""}" data-l="Trạng thái (Note)" data-r="${r.n}" data-c="${c.idx}"><span class="stp"><button data-stp="${r.n}|-1" title="Lùi một bước" ${i>0||(i<0)?"":"disabled"}>◀</button><button class="nx" data-stp="${r.n}|1" title="${nx?"Chuyển sang: "+esc(nx):(i<0?"Trạng thái tự nhập: bấm để về bước đầu":"Đã ở bước cuối")}" ${nx||i<0?"":"disabled"}>▶</button></span><span class="chip" style="--c:${colorFor(r.wf)}" ${raw?"":`title="${r.raised?"Tự nâng theo trạng thái Odoo ("+esc(r.v[sh.rcIdx])+(sh.stIdx!=null&&r.v[sh.stIdx]?" / "+esc(r.v[sh.stIdx]):"")+")":"Tự gán theo trạng thái Odoo vì cột Note đang trống"}"`}>${esc(r.wf)}${raw?"":" *"}</span>${stk}${payBadges(sh,r)}${sg}</td>`;continue}
       if(sh.bank&&c.idx===sh.chkIdx){h+=`<td class="flag" data-l="${esc(c.name)}"><input type="checkbox" data-chk="${r.n}" ${v!=null&&String(v).trim()!==""?"checked":""} aria-label="Đã kiểm tra thông tin" title="Tick khi đã kiểm tra thông tin thanh toán của NCC này"></td>`;continue}
       if(v==null)cell="";
       else if(v instanceof Date)cell=fmtD(v);
@@ -6421,7 +6436,7 @@ function renderDueTt(){
    <div class="note" id="dueSelBar" style="margin:0 0 10px;position:sticky;top:0;z-index:5;border-color:var(--ok)">${dueSelHtml(d.rows)}</div>
    <div class="dbt-sum" style="margin-bottom:10px">${chip("var(--bad)",`Quá hạn ${late.length} PO · ${fmtN(sum(late))}`)} ${chip("var(--warn)",`Còn ≤ ${DUE_WARN} ngày ${soon} PO · ${fmtN(sum(d.rows)-sum(late))}`)}</div>
    ${warns.map(w=>`<div class="note" style="margin:0 0 8px;border-color:var(--warn)">⚠ ${w}</div>`).join("")}
-   <div class="card scroll-x"><table class="mini"><thead><tr><th></th><th style="text-align:right">STT</th><th>Mã PO</th><th style="text-align:right">Giá trị</th><th>Ngày nhập kho</th><th style="text-align:right">Số ngày CN</th><th>Hạn TT</th><th>Còn lại</th><th>Tiến độ</th></tr></thead><tbody>`+
+   <div class="card scroll-x"><table class="mini duett"><thead><tr><th></th><th style="text-align:right">STT</th><th>Mã PO</th><th style="text-align:right">Giá trị</th><th>Ngày nhập kho</th><th style="text-align:right">Số ngày CN</th><th>Hạn TT</th><th>Còn lại</th><th>Tiến độ</th></tr></thead><tbody>`+
    (L.length?dueGroups(L):`<tr><td colspan="9" class="sub" style="padding:16px">Không có PO nào đến hạn thanh toán.</td></tr>`)+`</tbody></table></div>`);
   $("#dueq").oninput=e=>{dueQ=e.target.value;const p=e.target.selectionStart;renderDueTt();const n=$("#dueq");n.focus();n.setSelectionRange(p,p)};
   const redraw=()=>{renderDueTt()};
@@ -6510,7 +6525,7 @@ function renderSuppliers(){
     `${rec.dup.length?`và có NCC ghi trùng 2 dòng khác cách viết (<i>${esc(rec.dup.slice(0,3).map(d=>d.names.join(" = ")).join("; "))}</i>)`:""}. NCC mới ở tab PO được tự thêm vào Công nợ NCC khi mở file và khi đồng bộ Odoo.</div>`:"";
   setMain(`<div class="toolbar"><input type="search" id="supq" placeholder="Tìm nhà cung cấp…" value="${esc(state.supQ||"")}"><span class="sub">${L.length} nhà cung cấp · sắp theo số PO trễ giảm dần</span>
    <button class="btn" id="supExp" title="Xuất danh sách đang hiện ra Excel (Tên NCC, Phân loại, Ghi chú, số liệu PO)">⬇ Xuất Excel</button><button class="btn" id="supImp" title="Nhập Excel vào tab Công nợ NCC: khớp theo cột Tên NCC, cập nhật Phân loại/Ghi chú, NCC mới thì thêm dòng">⬆ Nhập Excel</button></div>${sum}
-   <div class="card scroll-x"><table class="mini"><thead><tr><th>Nhà cung cấp</th><th>Phân loại</th><th style="text-align:right">Số PO</th><th style="text-align:right">Đang mở</th><th style="text-align:right">Trễ</th><th style="text-align:right">Chờ báo giá</th><th style="text-align:right">Trễ lâu nhất</th><th style="text-align:right">Giá trị đang mở</th></tr></thead><tbody>`+
+   <div class="card scroll-x"><table class="mini suptb"><thead><tr><th>Nhà cung cấp</th><th>Phân loại</th><th style="text-align:right">Số PO</th><th style="text-align:right">Đang mở</th><th style="text-align:right">Trễ</th><th style="text-align:right">Chờ báo giá</th><th style="text-align:right">Trễ lâu nhất</th><th style="text-align:right">Giá trị đang mở</th></tr></thead><tbody>`+
    L.slice(0,300).map((o,i)=>`<tr class="click" data-sup="${i}"><td>${esc(o.k)}</td><td>${o.cls?esc(o.cls):(hasDs?'<span class="sub" title="Chưa khớp dòng nào trong Công nợ NCC">—</span>':"")}</td><td class="num">${o.n}</td><td class="num">${o.open}</td><td class="num" style="${o.late?"color:var(--bad);font-weight:700":""}">${o.late}</td><td class="num">${o.quote}</td><td class="num">${o.maxLate?o.maxLate+" ngày":""}</td><td class="num">${fmtBig(o.sumOpen)}</td></tr>`).join("")+`</tbody></table></div><div class="note">“Trễ” = PO chưa Hoàn thành và đã quá ngày nhận hàng. Bấm một dòng để mở sheet PO đã lọc theo nhà cung cấp đó. Danh sách này tự cập nhật theo tab PO.</div>`);
   attachSug($("#supq"),"sug-sup",L.map(o=>o.k));
   $("#supq").oninput=e=>{state.supQ=e.target.value;const p=e.target.selectionStart;renderSuppliers();const n=$("#supq");n.focus();n.setSelectionRange(p,p)};
