@@ -2223,7 +2223,7 @@ const pinLocked=()=>store.get(PIN_K.lock)===true;
 let EDIT=!LINK_VIEW&&!pinLocked()&&store.get(PIN_K.ok)===true;
 const viewOnly=()=>!EDIT;
 const PIN_FILES=/(^|\/)(pay-ktnh(-manual)?\.json|pin\.json|PIN-moi\.txt)$/; // file được ghi khi đang ở chế độ xem: dữ liệu KTNH và mã PIN
-const VIEW_MSG="Đang ở chế độ chỉ xem. Nhập mã PIN (Đồng bộ Odoo thủ công → Nhập mã PIN) để sửa.";
+const VIEW_MSG="Đang ở chế độ chỉ xem. Cần nhập mã PIN để sửa.";
 
 /* ============ Đọc .xlsx (không cần thư viện ngoài) ============ */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -3190,7 +3190,7 @@ async function pinCheckStored(){ // PIN đã đổi ở máy khác thì máy nà
     const pin=$("#pinIn").value;if(!pin)return toast("Hãy nhập mã PIN",true);
     try{
       const d=await pinLoad();
-      if(!d)return toast("Chưa thiết lập mã PIN. Vào tab Đổi mã PIN để đặt mã đầu tiên.",true);
+      if(!d)return toast("Chưa thiết lập mã PIN.",true);
       if(await pinHash(d.salt,pin)===d.h){store.set(PIN_K.fails,0);$("#pinIn").value="";setMode(true,d.h);pinInfo();toast("Đã mở chế độ sửa ✔")}
       else toast(pinFail(),true);
     }catch(e){toast(e.message,true)}
