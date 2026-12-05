@@ -6116,11 +6116,11 @@ async function openFinRep(){
   m=document.createElement("div");m.id="finModal";
   m.style.cssText="position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto";
   m.innerHTML=`<div style="background:var(--card,#fff);color:var(--fg,inherit);border-radius:12px;max-width:1280px;width:100%;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.4)">
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">📊 Báo cáo PAY – Phòng tài chính</h3><span style="flex:1"></span><button class="btn" id="fSync">🔄 Đồng bộ PAY</button><button class="btn" id="fClose">✕ Đóng</button></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">📊 Báo cáo PAY – Phòng tài chính</h3><span class="seg" id="fTabs"><button data-v="rep" class="on">📊 Báo cáo</button><button data-v="rem">🔔 Nhắc nhở</button></span><span style="flex:1"></span><button class="btn" id="fSync">🔄 Đồng bộ PAY</button><button class="btn" id="fClose">✕ Đóng</button></div>
     <div class="sub" id="fBar" style="margin:4px 0 8px"></div>
-    <div class="sub" style="margin:0 0 10px"><b>Số ngày chờ Phòng TC TT</b> = từ Ngày nhận chứng từ (ngày tick ở bảng xuất KTNH) đến ngày xuất file hôm nay; phiếu chưa tick thì để trống. Mặc định chỉ hiện phiếu chưa thanh toán. Số ngày dừng tính theo ngày lịch (giờ VN) từ lịch sử phê duyệt Odoo; bước còn đang dừng thì tính đến hôm nay. <b>Dừng ở KTT duyệt</b> = từ lúc TP duyệt đến khi KTT duyệt · <b>Dừng ở Chờ thanh toán</b> = từ lúc KTT duyệt đến khi chuyển sang Chờ KTNH xác nhận · <b>Dừng ở KTNH xác nhận</b> = đến khi Đã thanh toán.</div>
+    <div class="sub" id="fInfo" style="margin:0 0 10px"><b>Số ngày chờ Phòng TC TT</b> = từ Ngày nhận chứng từ (ngày tick ở bảng xuất KTNH) đến ngày xuất file hôm nay; phiếu chưa tick thì để trống. Mặc định chỉ hiện phiếu chưa thanh toán. Số ngày dừng tính theo ngày lịch (giờ VN) từ lịch sử phê duyệt Odoo; bước còn đang dừng thì tính đến hôm nay. <b>Dừng ở KTT duyệt</b> = từ lúc TP duyệt đến khi KTT duyệt · <b>Dừng ở Chờ thanh toán</b> = từ lúc KTT duyệt đến khi chuyển sang Chờ KTNH xác nhận · <b>Dừng ở KTNH xác nhận</b> = đến khi Đã thanh toán.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="fQ" placeholder="Tìm số PAY, NCC, số tiền… (mọi trạng thái)" style="min-width:260px"><button class="btn sm" id="fClr" title="Bỏ toàn bộ bộ lọc và ô tìm kiếm">✕ Bỏ lọc dữ liệu</button><select id="fCo"></select><select id="fSt"></select><select id="fCu"></select><span style="flex:1"></span><button class="btn" id="fExp" style="font-weight:700">⬇ Xuất Excel</button></div>
-    <div class="tablewrap" style="max-height:62vh;overflow:auto"><table class="hist" id="fTbl"></table></div></div>`;
+    <div class="tablewrap" id="fTblW" style="max-height:62vh;overflow:auto"><table class="hist" id="fTbl"></table></div><div id="fRem" hidden></div></div>`;
   document.body.appendChild(m);
   const close=()=>{m.remove();ktnhFill=null;ktnhRefreshBar=()=>{}};
   m.querySelector("#fClose").onclick=close;m.addEventListener("click",e=>{if(e.target===m)close()});
@@ -6131,6 +6131,8 @@ async function openFinRep(){
   const view=ex=>finRows().filter(x=>(ex==="co"||!finSt.co||(x.code||"?")===finSt.co)&&(ex==="cu"||!finSt.cu||x.cu===finSt.cu)&&(ex==="st"||!finSt.stt||finSt.q||(finSt.stt==="__open"?!x.paid:x.st===finSt.stt))&&(!finSt.q||finQ(x)));
   const opts=(arr,first)=>`<option value="">${first}</option>`+arr.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("");
   const filters=noSug=>{
+    if(!finSt.init){const hit=[...new Set(finRows().map(x=>x.cu))].find(v=>/nguyễn đức hiếu/i.test(v||"")); // mặc định lần đầu mở: phiếu của Nguyễn Đức Hiếu, chưa thanh toán, mọi công ty
+      if(hit){finSt.init=1;finSt.cu=hit;finSt.stt="__open";finSt.co=""}}
     const cnt=(ex,f,keep)=>{const mp=new Map();view(ex).forEach(x=>mp.set(f(x),(mp.get(f(x))||0)+1));if(keep&&!mp.has(keep))mp.set(keep,0);return [...mp].sort((a,b)=>b[1]-a[1])};
     const nOpen=view("st").filter(x=>!x.paid).length;
     m.querySelector("#fCo").innerHTML=opts(cnt("co",x=>x.code||"?",finSt.co).map(([v,n])=>[v,`${v} (${n})`]),"Mọi công ty");
@@ -6143,12 +6145,64 @@ async function openFinRep(){
     const nn=v=>v===""?"":v+" ngày";
     m.querySelector("#fTbl").innerHTML=`<thead><tr><th>Số PAY</th><th>Người thụ hưởng</th><th>Số tiền</th><th>Mã nguồn</th><th>Trạng thái</th><th>Ngày lập đề nghị</th><th>Dừng ở KTT duyệt</th><th>Dừng ở Chờ thanh toán</th><th>Dừng ở KTNH xác nhận</th><th>Ngày nhận chứng từ (KTNH)</th><th>Số ngày chờ Phòng TC TT</th></tr></thead><tbody>`+
       (V.map(x=>`<tr><td>${x.man?esc(x.no||"(tự nhập)"):`<a href="${FIN_LINK}${esc(x.id)}" target="_blank" rel="noopener">${esc(x.no||x.id)}</a>`}</td><td>${esc(x.ncc)}</td><td style="text-align:right">${fmtN(x.amt)}</td><td>${esc(x.code)}</td><td>${esc(x.st)}</td><td>${dd(x.req)}</td><td style="text-align:right">${nn(x.dKtt)}</td><td style="text-align:right">${nn(x.dCtt)}</td><td style="text-align:right">${nn(x.dKn)}</td><td>${dd(x.tk)}</td><td style="text-align:right;font-weight:600">${nn(x.cho)}</td></tr>`).join("")||`<tr><td colspan="11" class="sub">Không có phiếu.</td></tr>`)+`</tbody>`+(L.length>V.length?`<tfoot><tr><td colspan="11"><button class="btn" id="fMore">Hiện thêm (còn ${L.length-V.length})</button></td></tr></tfoot>`:"");
-    const mo=m.querySelector("#fMore");if(mo)mo.onclick=()=>{finSt.shown+=300;fill()}};
+    const mo=m.querySelector("#fMore");if(mo)mo.onclick=()=>{finSt.shown+=300;fill()};remFill()};
   m.querySelector("#fCo").onchange=e=>{finSt.co=e.target.value;finSt.shown=300;filters();fill()};
   m.querySelector("#fSt").onchange=e=>{finSt.stt=e.target.value;finSt.shown=300;filters();fill()};
   m.querySelector("#fCu").onchange=e=>{finSt.cu=e.target.value;finSt.shown=300;filters();fill()};
   m.querySelector("#fQ").oninput=e=>{finSt.q=e.target.value.trim().toLowerCase();finSt.shown=300;filters(true);fill()};
   m.querySelector("#fClr").onclick=()=>{finSt.co="";finSt.cu="";finSt.stt="";finSt.q="";finSt.shown=300;m.querySelector("#fQ").value="";filters();fill()};
+
+  /* ---- Tab “Nhắc nhở”: phiếu chưa thanh toán đạt ngưỡng ngày theo từng chặng, soạn sẵn tin nhắn: {xưng hô} {cụm từ hành động} {số PAY…} {tình trạng} {lời kết}. Cấu hình lưu trong trình duyệt. ---- */
+  const REM_KEY="qlcv:fin:rem:v1";
+  const REM_G=[
+    {id:"tp",t:"Nhắc trưởng phòng duyệt",ic:"👤",st:"Chờ phê duyệt",from:x=>x.req,days:1,xh:"Anh/chị TP ơi,",act:"nhờ anh/chị duyệt giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"},
+    {id:"ktt",t:"Nhắc kế toán trưởng duyệt",ic:"✍",st:"KTT duyệt",from:x=>x.tp,days:2,xh:"Anh/chị KTT ơi,",act:"nhờ anh/chị duyệt giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"},
+    {id:"tc",t:"Nhắc Phòng TC thanh toán (đã nhận ĐNTT)",ic:"💵",st:"Chờ thanh toán",tick:1,from:x=>x.tk,days:3,xh:"Phòng TC ơi,",act:"nhờ bên mình thanh toán giúp em các phiếu",tt:"(tổng {tong} đ, đã nhận ĐNTT lâu nhất {ngay} ngày),"},
+    {id:"chuagui",t:"Chưa gửi ĐNTT cho Phòng TC",ic:"📤",st:"Chờ thanh toán",tick:0,from:x=>x.ktt,days:0,xh:"",act:"Cần gửi đề nghị thanh toán cho Phòng TC các phiếu",tt:"(tổng {tong} đ, KTT duyệt lâu nhất {ngay} ngày),"},
+    {id:"ktnh",t:"Nhắc KTNH xác nhận",ic:"🏦",st:"KTNH xác nhận",from:x=>x.kn,days:2,xh:"KTNH ơi,",act:"nhờ bên mình xác nhận giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"}];
+  const remCfg=()=>{const c=store.get(REM_KEY)||{};c.end=c.end==null?"Em cảm ơn.":c.end;c.g=c.g||{};return c};
+  const remVal=(c,g,k)=>c.g[g.id]&&c.g[g.id][k]!=null?c.g[g.id][k]:g[k];
+  const remTd=()=>{const d=new Date(Date.now()+7*36e5);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())};
+  let remBuilt=false;
+  function remBuild(){
+    const box=m.querySelector("#fRem"),c=remCfg();
+    box.innerHTML=`<div class="sub" style="margin:8px 0 10px">Lấy các phiếu <b>chưa thanh toán</b> theo bộ lọc <b>công ty</b> và <b>người lập</b> đang chọn ở trên (mặc định: Nguyễn Đức Hiếu). Phiếu đạt số ngày dừng ở chặng đó thì vào danh sách. Tin nhắn = <b>{xưng hô} {cụm từ hành động} {số PAY} {tình trạng} {lời kết}</b>. Trong ô tình trạng dùng <code>{n}</code> số phiếu, <code>{tong}</code> tổng tiền, <code>{ngay}</code> số ngày lâu nhất.</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><label class="sub">Lời kết chung <input id="rEnd" value="${esc(c.end)}" style="width:220px"></label><button class="btn sm" id="rReset" title="Đặt lại toàn bộ cấu hình nhắc nhở về mặc định">↺ Mặc định</button></div>`+
+    REM_G.map(g=>`<div class="card" style="margin:0 0 12px" data-g="${g.id}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${g.ic} ${esc(g.t)}</b><span class="chip" style="--c:#2563eb" id="rc-${g.id}"></span><span class="sub" id="rs-${g.id}"></span><span style="flex:1"></span><button class="btn sm" data-cp="${g.id}">📋 Sao chép tin nhắn</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:flex-end">
+        <label class="sub">Ngày ≥ <input type="number" min="0" data-k="days" value="${remVal(c,g,"days")}" style="width:60px"></label>
+        <label class="sub">Xưng hô <input data-k="xh" value="${esc(remVal(c,g,"xh"))}" style="width:150px"></label>
+        <label class="sub" style="flex:1;min-width:240px">Cụm từ hành động <input data-k="act" value="${esc(remVal(c,g,"act"))}" style="width:100%"></label>
+        <label class="sub" style="flex:1;min-width:240px">Tình trạng <input data-k="tt" value="${esc(remVal(c,g,"tt"))}" style="width:100%"></label></div>
+      <div class="sub" id="rm-${g.id}" style="padding:8px 10px;background:var(--soft,#f1f5f9);border-radius:8px;white-space:pre-wrap"></div>
+      <div class="tablewrap" style="max-height:200px;overflow:auto;margin-top:8px"><table class="hist" id="rt-${g.id}"></table></div></div>`).join("");
+    const save=(g,k,v)=>{const c=remCfg();if(g){(c.g[g]=c.g[g]||{})[k]=v}else c.end=v;store.set(REM_KEY,c);remFill()};
+    box.querySelector("#rEnd").oninput=e=>save(null,"end",e.target.value);
+    box.querySelector("#rReset").onclick=()=>{if(!confirm("Đặt lại toàn bộ cấu hình nhắc nhở về mặc định?"))return;store.set(REM_KEY,null);remBuilt=false;remBuild();remFill()};
+    box.querySelectorAll("[data-g] input[data-k]").forEach(i=>i.oninput=()=>{const gid=i.closest("[data-g]").dataset.g;save(gid,i.dataset.k,i.dataset.k==="days"?Math.max(0,+i.value||0):i.value)});
+    box.querySelectorAll("[data-cp]").forEach(b=>b.onclick=()=>{const t=box.querySelector("#rm-"+b.dataset.cp).textContent;if(!t)return toast("Chưa có phiếu nào để nhắc.",true);
+      (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Đã sao chép tin nhắn."),()=>{const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("Đã sao chép tin nhắn.")}catch(e){toast("Không sao chép được, hãy chọn và copy thủ công.",true)}ta.remove()})});
+    remBuilt=true;
+  }
+  function remFill(){
+    if(m.querySelector("#fRem").hidden)return;if(!remBuilt)remBuild();
+    const c=remCfg(),td=remTd(),R=finRows().filter(x=>!x.man&&!x.paid&&(!finSt.co||(x.code||"?")===finSt.co)&&(!finSt.cu||x.cu===finSt.cu));
+    for(const g of REM_G){
+      const n=+remVal(c,g,"days")||0,L=[];
+      for(const x of R){if(x.st!==g.st)continue;if(g.tick===1&&x.tk==null)continue;if(g.tick===0&&x.tk!=null)continue;
+        const f=g.from(x),d=f==null?0:Math.max(0,Math.round((td-f)/864e5));if(d>=n)L.push({x,d})}
+      L.sort((a,b)=>b.d-a.d);
+      const sum=L.reduce((a,o)=>a+o.x.amt,0),mx=L.length?L[0].d:0,box=m.querySelector("#fRem");
+      box.querySelector("#rc-"+g.id).textContent=L.length+" phiếu";
+      box.querySelector("#rs-"+g.id).textContent=L.length?`tổng ${fmtN(sum)} đ · lâu nhất ${mx} ngày`:"không có phiếu đạt ngưỡng";
+      const tt=String(remVal(c,g,"tt")).replace(/\{n\}/g,L.length).replace(/\{tong\}/g,fmtN(sum)).replace(/\{ngay\}/g,mx);
+      box.querySelector("#rm-"+g.id).textContent=L.length?[remVal(c,g,"xh"),remVal(c,g,"act"),L.map(o=>o.x.no||o.x.id).join(", "),tt,c.end].map(v=>String(v||"").trim()).filter(Boolean).join(" "):"";
+      box.querySelector("#rt-"+g.id).innerHTML=L.length?`<thead><tr><th>Số PAY</th><th>Người thụ hưởng</th><th>Số tiền</th><th>Mã nguồn</th><th>Số ngày</th></tr></thead><tbody>`+L.map(o=>`<tr><td><a href="${FIN_LINK}${esc(o.x.id)}" target="_blank" rel="noopener">${esc(o.x.no||o.x.id)}</a></td><td>${esc(o.x.ncc)}</td><td style="text-align:right">${fmtN(o.x.amt)}</td><td>${esc(o.x.code)}</td><td>${o.d} ngày</td></tr>`).join("")+`</tbody>`:"";
+    }
+  }
+  m.querySelector("#fTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{const rem=b.dataset.v==="rem";
+    m.querySelector("#fTabs").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    m.querySelector("#fRem").hidden=!rem;m.querySelector("#fTblW").hidden=rem;m.querySelector("#fBar").hidden=rem;m.querySelector("#fInfo").hidden=rem;remFill()});
   m.querySelector("#fSync").onclick=async()=>{await ktnhSync(false);filters();fill()};
   m.querySelector("#fExp").onclick=()=>{const L=view();if(!L.length){toast("Không có phiếu để xuất.",true);return}
     const D=v=>v==null||v===""?"":new Date(v+12*36e5); // 12h trưa UTC: giữ đúng ngày khi định dạng
