@@ -1687,6 +1687,7 @@ table.suptb th:nth-child(8), table.suptb td:nth-child(8) { text-align: right !im
 /* bảng dữ liệu chính: giữ giữa/middle, riêng cột tên công ty trái, số tiền phải */
 #tbl table th, #tbl table td { text-align: center; vertical-align: middle; }
 #tbl table td.num { text-align: center; }
+#tbl table tr.ckgrp td { text-align: left; } /* tiêu đề nhóm (Đang thực hiện / Hoàn thành / loại việc) căn trái */
 #tbl table th.al-l, #tbl table td.al-l { text-align: left; }
 #tbl table th.al-r, #tbl table td.al-r { text-align: right; }
 #tbl table td.txt { text-align: center; }
@@ -3666,12 +3667,21 @@ function startEdit(sh,td){
   if(sh.fset.has(n+":"+ci)){toast("Ô này là công thức trong Excel nên không sửa từ dashboard",true);return}
   const cur=r.v[ci];let inp=document.createElement("input");inp.className="cell";td.textContent="";
   const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-  if(col.type==="date"){inp.type="date";if(cur instanceof Date)inp.value=ymd(cur)}
+  /* Công nợ NCC: Phân loại, Phát sinh công nợ, Nhóm NCC chọn từ danh sách các giá trị đã có (droplist) */
+  const dropCol=IS_DS(sh.name)&&/^(phân loại|phát sinh công nợ|nhóm ncc)$/i.test(norm(col.name));
+  if(dropCol){
+    const curS=cur==null?"":String(cur).trim(),vals=[...new Set(sh.rows.map(x=>x.v[ci]).filter(x=>x!=null&&String(x).trim()!=="").map(x=>String(x).trim()))].sort((a,b)=>a.localeCompare(b,"vi"));
+    if(curS&&!vals.includes(curS))vals.unshift(curS);
+    inp=document.createElement("select");inp.className="cell";
+    inp.innerHTML='<option value="">(trống)</option>'+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");inp.value=curS;
+    inp.onchange=()=>finish(true); // chọn xong là lưu ngay
+  }
+  else if(col.type==="date"){inp.type="date";if(cur instanceof Date)inp.value=ymd(cur)}
   else if(col.type==="num"){inp.type="number";inp.step="any";if(typeof cur==="number")inp.value=cur}
   else{inp.type="text";inp.value=cur==null?"":(cur instanceof Date?fmtD(cur):String(cur));
     if(col.type==="cat"){const dl=document.createElement("datalist");dl.id="dl"+ci;
       [...new Set([...(sh.wf&&ci===sh.noteIdx?WF_ALL:[]),...sh.rows.map(x=>x.v[ci]).filter(x=>x!=null)])].forEach(v=>{const o=document.createElement("option");o.value=v;dl.appendChild(o)});td.appendChild(dl);inp.setAttribute("list",dl.id)}}
-  td.appendChild(inp);if(inp.type==="text")attachMic(inp,td);inp.focus();if(inp.select&&inp.type==="text")inp.select();
+  td.appendChild(inp);if(inp.type==="text")attachMic(inp,td);inp.focus();if(inp.select&&inp.type==="text")inp.select();if(dropCol){try{inp.showPicker&&inp.showPicker()}catch(e){}}
   let done=false;
   const finish=commit=>{
     if(done)return;done=true;
