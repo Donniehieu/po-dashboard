@@ -6074,11 +6074,14 @@ function finRows(){
   const day=d=>d?Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()):null;
   const nowV=new Date(Date.now()+7*36e5),today=day(nowV);
   const gap=(a,b)=>a==null?"":Math.max(0,Math.round(((b==null?today:b)-a)/864e5));
-  return ktnhS.items.map(x=>{
+  const mrow=ktnhS.manual.map(x=>{ // dòng tự nhập (chưa đối chiếu Odoo): chỉ có ngày nhận chứng từ nên chỉ tính số ngày chờ Phòng TC
+    const t=(ktnhS.ticks||{})[x.id],tkD=t&&/^\d{4}-\d\d-\d\d/.test(t.d||"")?Date.UTC(+t.d.slice(0,4),+t.d.slice(5,7)-1,+t.d.slice(8,10)):null;
+    return {id:x.id,man:true,no:String(x.pay!=null&&x.pay!==""?x.pay:""),ncc:x.ncc||"",amt:+x.amt||0,code:x.code||"",st:"Tự nhập",cu:"",req:null,dKtt:"",dCtt:"",dKn:"",cho:tkD==null?"":gap(tkD,null),tk:tkD,paid:false,tp:null,ktt:null,kn:null,pd:null}});
+  return mrow.concat(ktnhS.items.map(x=>{
     const h=x.h||{},req=vn(h.req)||(x.dt?new Date(x.dt+"Z"):null),tp=vn(h.tp),kt=vn(h.ktt),kn=vn(h.ktnh),pd=vn(h.paid);
     const st=x.st||"",dReq=day(req),dTp=day(tp),dKt=day(kt),dKn=day(kn),dPd=day(pd);
     const tk=(ktnhS.ticks||{})[String(x.id)],tkD=tk&&/^\d{4}-\d\d-\d\d/.test(tk.d||"")?Date.UTC(+tk.d.slice(0,4),+tk.d.slice(5,7)-1,+tk.d.slice(8,10)):null;
-    const paid=/đã thanh toán|hủy|huỷ|cancel/i.test(st);
+    const paid=/đã thanh toán|hủy|huỷ|cancel|từ chối/i.test(st);
     const at=n=>st===n; // còn đang ở trạng thái đó -> tính đến hôm nay
     return {id:x.id,no:x.no||"",ncc:x.ncc||"",amt:+x.amt||0,code:x.code||"",st,cu:x.cu||"",req:dReq,
       dKtt:dTp==null?"":gap(dTp,dKt!=null?dKt:(at("KTT duyệt")?null:dTp)),   // dừng ở “KTT duyệt” (kể từ TP duyệt)
@@ -6086,7 +6089,7 @@ function finRows(){
       dKn:dKn==null?"":gap(dKn,dPd!=null?dPd:(at("KTNH xác nhận")?null:dKn)),  // dừng ở “KTNH xác nhận”
       cho:tkD==null?"":gap(tkD,paid&&dPd!=null?dPd:null),tk:tkD,paid, // chờ Tài chính TT: từ ngày nhận chứng từ (tick xuất KTNH) đến hôm nay (hoặc đến lúc đã thanh toán)
       tp:dTp,ktt:dKt,kn:dKn,pd:dPd};
-  });
+  }));
 }
 async function openFinRep(){
   let m=document.getElementById("finModal");if(m)m.remove();
@@ -6115,7 +6118,7 @@ async function openFinRep(){
     m.querySelector("#fBar").textContent=(nh?"⚠ Dữ liệu chưa có mốc chuyển trạng thái: bấm “🔄 Đồng bộ PAY” (tick “đọc lại toàn bộ” ở bảng KTNH nếu cần). ":"")+`${L.length} phiếu · tổng ${fmtN(sum)} đ`+(ktnhS.synced?` · đồng bộ lúc ${new Date(ktnhS.synced.replace(" ","T")+"Z").toLocaleString("vi-VN")}`:"");
     const nn=v=>v===""?"":v+" ngày";
     m.querySelector("#fTbl").innerHTML=`<thead><tr><th>Số PAY</th><th>Người thụ hưởng</th><th>Số tiền</th><th>Mã nguồn</th><th>Trạng thái</th><th>Ngày lập đề nghị</th><th>Dừng ở KTT duyệt</th><th>Dừng ở Chờ thanh toán</th><th>Dừng ở KTNH xác nhận</th><th>Ngày nhận chứng từ (KTNH)</th><th>Số ngày chờ Phòng TC TT</th></tr></thead><tbody>`+
-      (V.map(x=>`<tr><td><a href="${FIN_LINK}${esc(x.id)}" target="_blank" rel="noopener">${esc(x.no||x.id)}</a></td><td>${esc(x.ncc)}</td><td style="text-align:right">${fmtN(x.amt)}</td><td>${esc(x.code)}</td><td>${esc(x.st)}</td><td>${dd(x.req)}</td><td style="text-align:right">${nn(x.dKtt)}</td><td style="text-align:right">${nn(x.dCtt)}</td><td style="text-align:right">${nn(x.dKn)}</td><td>${dd(x.tk)}</td><td style="text-align:right;font-weight:600">${nn(x.cho)}</td></tr>`).join("")||`<tr><td colspan="11" class="sub">Không có phiếu.</td></tr>`)+`</tbody>`+(L.length>V.length?`<tfoot><tr><td colspan="11"><button class="btn" id="fMore">Hiện thêm (còn ${L.length-V.length})</button></td></tr></tfoot>`:"");
+      (V.map(x=>`<tr><td>${x.man?esc(x.no||"(tự nhập)"):`<a href="${FIN_LINK}${esc(x.id)}" target="_blank" rel="noopener">${esc(x.no||x.id)}</a>`}</td><td>${esc(x.ncc)}</td><td style="text-align:right">${fmtN(x.amt)}</td><td>${esc(x.code)}</td><td>${esc(x.st)}</td><td>${dd(x.req)}</td><td style="text-align:right">${nn(x.dKtt)}</td><td style="text-align:right">${nn(x.dCtt)}</td><td style="text-align:right">${nn(x.dKn)}</td><td>${dd(x.tk)}</td><td style="text-align:right;font-weight:600">${nn(x.cho)}</td></tr>`).join("")||`<tr><td colspan="11" class="sub">Không có phiếu.</td></tr>`)+`</tbody>`+(L.length>V.length?`<tfoot><tr><td colspan="11"><button class="btn" id="fMore">Hiện thêm (còn ${L.length-V.length})</button></td></tr></tfoot>`:"");
     const mo=m.querySelector("#fMore");if(mo)mo.onclick=()=>{finSt.shown+=300;fill()}};
   m.querySelector("#fCo").onchange=e=>{finSt.co=e.target.value;finSt.shown=300;fill()};
   m.querySelector("#fSt").onchange=e=>{finSt.stt=e.target.value;finSt.shown=300;fill()};
@@ -6125,7 +6128,7 @@ async function openFinRep(){
   m.querySelector("#fExp").onclick=()=>{const L=view();if(!L.length){toast("Không có phiếu để xuất.",true);return}
     const D=v=>v==null||v===""?"":new Date(v+12*36e5); // 12h trưa UTC: giữ đúng ngày khi định dạng
     downloadXlsx("PAY",["Số PAY","Người thụ hưởng","Số tiền (VND)","Mã nguồn","Trạng thái","Ngày lập đề nghị","Số ngày dừng ở KTT duyệt","Số ngày dừng ở Chờ thanh toán","Số ngày dừng ở KTNH xác nhận","Ngày nhận chứng từ (KTNH)","Số ngày chờ Phòng TC TT","Link Odoo"],
-      L.map(x=>[x.no,x.ncc,x.amt,x.code,x.st,D(x.req),x.dKtt,x.dCtt,x.dKn,D(x.tk),x.cho,FIN_LINK+x.id]),"PAY_TaiChinh_"+ktnhToday()+".xlsx");
+      L.map(x=>[x.no,x.ncc,x.amt,x.code,x.st,D(x.req),x.dKtt,x.dCtt,x.dKn,D(x.tk),x.cho,x.man?"":FIN_LINK+x.id]),"PAY_TaiChinh_"+ktnhToday()+".xlsx");
     toast(`Đã xuất ${L.length} phiếu cho Phòng tài chính.`)};
   ktnhFill=()=>{filters();fill()};ktnhRefreshBar=()=>{};
   filters();fill();
