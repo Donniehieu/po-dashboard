@@ -1672,6 +1672,11 @@ table.mini th {
 table.mini tr.click { cursor: pointer; }
 table.mini tr.click:hover td { background: var(--soft); }
 table.hist td { vertical-align: top; }
+/* Bảng Xuất cho KTNH & Báo cáo Phòng TC: căn giữa (ngang + dọc), kẻ mờ giữa các cột */
+#kTbl th, #kTbl td, #fTbl th, #fTbl td { vertical-align: middle !important; text-align: center !important; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+#kTbl th.num, #kTbl td.num, #fTbl th:nth-child(3), #fTbl td:nth-child(3) { text-align: right !important; }
+#kTbl th:first-child, #kTbl td:first-child, #fTbl th:first-child, #fTbl td:first-child { border-left: 0; }
+#kTbl th:last-child, #kTbl td:last-child, #fTbl th:last-child, #fTbl td:last-child { border-right: 0; }
 
 /* ==========================================================================
    Banners, Savebars, Toasts & Dialogs
