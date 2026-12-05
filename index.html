@@ -6094,7 +6094,7 @@ async function openFinRep(){
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">📊 Báo cáo PAY – Phòng tài chính</h3><span style="flex:1"></span><button class="btn" id="fSync">🔄 Đồng bộ PAY</button><button class="btn" id="fClose">✕ Đóng</button></div>
     <div class="sub" id="fBar" style="margin:4px 0 8px"></div>
     <div class="sub" style="margin:0 0 10px"><b>Số ngày chờ Phòng TC TT</b> = từ Ngày nhận chứng từ (ngày tick ở bảng xuất KTNH) đến ngày xuất file hôm nay; phiếu chưa tick thì để trống. Mặc định chỉ hiện phiếu chưa thanh toán. Số ngày dừng tính theo ngày lịch (giờ VN) từ lịch sử phê duyệt Odoo; bước còn đang dừng thì tính đến hôm nay. <b>Dừng ở KTT duyệt</b> = từ lúc TP duyệt đến khi KTT duyệt · <b>Dừng ở Chờ thanh toán</b> = từ lúc KTT duyệt đến khi chuyển sang Chờ KTNH xác nhận · <b>Dừng ở KTNH xác nhận</b> = đến khi Đã thanh toán.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="fQ" placeholder="Tìm số PAY, NCC…" style="min-width:200px"><select id="fCo"></select><select id="fSt"></select><select id="fCu"></select><span style="flex:1"></span><button class="btn" id="fExp" style="font-weight:700">⬇ Xuất Excel</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="fQ" placeholder="Tìm số PAY, NCC… (tìm ở mọi trạng thái)" style="min-width:260px"><select id="fCo"></select><select id="fSt"></select><select id="fCu"></select><span style="flex:1"></span><button class="btn" id="fExp" style="font-weight:700">⬇ Xuất Excel</button></div>
     <div class="tablewrap" style="max-height:62vh;overflow:auto"><table class="hist" id="fTbl"></table></div></div>`;
   document.body.appendChild(m);
   const close=()=>{m.remove();ktnhFill=null;ktnhRefreshBar=()=>{}};
@@ -6102,7 +6102,7 @@ async function openFinRep(){
   ktnhLoadLocal();
   const dd=v=>v==null||v===""?"":new Date(v).toISOString().slice(0,10).split("-").reverse().join("/");
   const OPEN=["Chờ phê duyệt","KTT duyệt","Chờ thanh toán","KTNH xác nhận"];
-  const view=()=>finRows().filter(x=>(!finSt.co||(x.code||"?")===finSt.co)&&(!finSt.cu||x.cu===finSt.cu)&&(!finSt.stt||(finSt.stt==="__open"?!x.paid:x.st===finSt.stt))&&(!finSt.q||(x.no+" "+x.ncc).toLowerCase().includes(finSt.q)));
+  const view=()=>finRows().filter(x=>(!finSt.co||(x.code||"?")===finSt.co)&&(!finSt.cu||x.cu===finSt.cu)&&(!finSt.stt||finSt.q||(finSt.stt==="__open"?!x.paid:x.st===finSt.stt))&&(!finSt.q||(x.no+" "+x.ncc).toLowerCase().includes(finSt.q)));
   const opts=(arr,first)=>`<option value="">${first}</option>`+arr.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("");
   const filters=()=>{const R=finRows(),cnt=f=>{const mp=new Map();R.forEach(x=>mp.set(f(x),(mp.get(f(x))||0)+1));return [...mp].sort((a,b)=>b[1]-a[1])};
     m.querySelector("#fCo").innerHTML=opts(cnt(x=>x.code||"?").map(([v,n])=>[v,`${v} (${n})`]),"Mọi công ty");
