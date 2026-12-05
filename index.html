@@ -1675,6 +1675,13 @@ table.mini tr.click { cursor: pointer; }
 table.mini tr.click:hover td { background: var(--soft); }
 table.hist td { vertical-align: top; }
 .chtog { margin: 4px 0 8px; }
+/* bảng dữ liệu chính: giữ giữa/middle, riêng cột tên công ty trái, số tiền phải */
+#tbl table th, #tbl table td { text-align: center; vertical-align: middle; }
+#tbl table td.num { text-align: center; }
+#tbl table th.al-l, #tbl table td.al-l { text-align: left; }
+#tbl table th.al-r, #tbl table td.al-r { text-align: right; }
+#tbl table td.txt { text-align: center; }
+#tbl table td.al-l.txt { text-align: left; }
 /* Bảng Xuất cho KTNH & Báo cáo Phòng TC: căn giữa (ngang + dọc), kẻ mờ giữa các cột */
 #kTbl th, #kTbl td, #fTbl th, #fTbl td { vertical-align: middle !important; text-align: center !important; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
 #fRem th, #fRem td { vertical-align: middle !important; text-align: center !important; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
@@ -1682,6 +1689,8 @@ table.hist td { vertical-align: top; }
 #fRem th:last-child, #fRem td:last-child { border-right: 0; }
 #fRem td:nth-child(3) { text-align: right !important; }
 #kTbl th.num, #kTbl td.num, #fTbl th:nth-child(3), #fTbl td:nth-child(3) { text-align: right !important; }
+/* tên công ty / người thụ hưởng căn trái */
+#kTbl th:nth-child(3), #kTbl td:nth-child(3), #fTbl th:nth-child(2), #fTbl td:nth-child(2), #fRem th:nth-child(2), #fRem td:nth-child(2) { text-align: left !important; }
 #kTbl th:first-child, #kTbl td:first-child, #fTbl th:first-child, #fTbl td:first-child { border-left: 0; }
 #kTbl th:last-child, #kTbl td:last-child, #fTbl th:last-child, #fTbl td:last-child { border-right: 0; }
 
@@ -3456,7 +3465,9 @@ function attachSug(inp,id,vals,max){
   for(const v of vals){const t=String(v??"").trim();if(t.length<2||t.length>70||/\.(xlsx?m?|json|gz)$/i.test(t))continue;cnt.set(t,(cnt.get(t)||0)+1)}
   let d=document.getElementById(id);if(!d){d=document.createElement("datalist");d.id=id;document.body.appendChild(d)}
   d.innerHTML=[...cnt].sort((a,b)=>b[1]-a[1]).slice(0,max||500).map(([t])=>`<option value="${esc(t)}">`).join("");
-  inp.setAttribute("list",id);inp.setAttribute("autocomplete","off");
+  inp.setAttribute("autocomplete","off");inp.removeAttribute("list"); // chỉ gắn danh sách gợi ý khi đã gõ ký tự, ô trống thì không hiện gì
+  const sync=()=>{if(inp.value.trim())inp.setAttribute("list",id);else inp.removeAttribute("list")};
+  if(!inp._sugSync){inp._sugSync=1;inp.addEventListener("input",sync)}sync();
 }
 /* Gợi ý cho ô tìm kiếm tự vẽ: bấm vào ô trống hiện các lần tìm gần đây; gõ thì gợi ý giá trị chứa chữ đang gõ (không dùng gợi ý của trình duyệt) */
 const QH_MAX=12;
@@ -3469,8 +3480,8 @@ function attachHist(inp,key,vals){
   const save=()=>{const v=inp.value.trim();if(v.length<2)return;const l=(store.get(hk)||[]).filter(x=>x!==v);l.unshift(v);store.set(hk,l.slice(0,QH_MAX))};
   const show=()=>{
     const q=inp.value.trim().toLowerCase(),h=store.get(hk)||[];let items=[];
-    if(!q)items=h.map(t=>({t,h:1}));
-    else{items=h.filter(t=>t.toLowerCase().includes(q)&&t.toLowerCase()!==q).map(t=>({t,h:1}));const seen=new Set(items.map(x=>x.t));for(const t of all){if(items.length>=10)break;if(!seen.has(t)&&t.toLowerCase().includes(q)&&t.toLowerCase()!==q)items.push({t})}}
+    if(!q){hide();return}
+    {items=h.filter(t=>t.toLowerCase().includes(q)&&t.toLowerCase()!==q).map(t=>({t,h:1}));const seen=new Set(items.map(x=>x.t));for(const t of all){if(items.length>=10)break;if(!seen.has(t)&&t.toLowerCase().includes(q)&&t.toLowerCase()!==q)items.push({t})}}
     if(!items.length){hide();return}
     box.innerHTML=(!q?'<div class="sub" style="padding:4px 10px">Tìm gần đây</div>':"")+items.map((x,i)=>`<div data-i="${i}" style="padding:6px 10px;cursor:pointer;white-space:nowrap">${x.h?"🕘 ":""}${esc(x.t)}</div>`).join("");
     const r=inp.getBoundingClientRect();box.style.left=(r.left+scrollX)+"px";box.style.top=(r.bottom+scrollY+2)+"px";box.style.minWidth=Math.max(200,r.width)+"px";box.style.display="block";
@@ -5323,6 +5334,9 @@ function rowsFor(sh,except){
   });
 }
 
+/* căn lề cột ở bảng dữ liệu: mặc định giữa + middle; tên công ty/NCC căn trái; số tiền căn phải */
+const CO_RE=/nhà cung cấp|tên ncc|^ncc$|công ty|người thụ hưởng|khách hàng|đối tác/i;
+const colAl=(sh,c)=>(sh.money&&c.idx===sh.money.idx)?"al-r":CO_RE.test(String(c.name||"").trim())?"al-l":"";
 function renderSheet(sh){
   if(sh.empty){$("#main").innerHTML=`<div class="card">Sheet <b>${esc(sh.name)}</b> không có dữ liệu dạng bảng để thống kê.</div>`;return}
   const u=sh.ui;
@@ -5576,7 +5590,7 @@ function renderTable(sh,fr){
     <div class="tblbar">${sh.ext?"":`<button class="btn" data-t="add">＋ Thêm dòng</button><button class="btn" data-t="deln" ${selSet.size?"":"disabled"}>🗑 Xóa dòng đã chọn${selSet.size?" ("+selSet.size+")":""}</button>`}${sh.ext?`<button class="btn" data-t="nsref" title="Dữ liệu Netsuite được lưu sẵn trên máy này, không tự tải lại. Bấm để lấy bản mới nhất từ GitHub (khi máy khác đã cập nhật). Nguồn hiện tại: ${esc(sh.extMeta.src||"")}${sh.extMeta.ts?", lưu lúc "+new Date(sh.extMeta.ts).toLocaleString("vi-VN"):""}">↻ Làm mới từ GitHub</button>`:""}${sh.ext?`<button class="btn" data-t="nsprune" title="Cùng một Hàng hóa thì chỉ giữ dữ liệu của N đơn hàng gần nhất (mặc định 2), xóa phần còn lại. Có xem trước số dòng và hỏi xác nhận.">🧹 Dọn: giữ đơn gần nhất / hàng hóa</button>`:""}<button class="btn" data-t="imp" title="${sh.ext?"Thay TOÀN BỘ dữ liệu Netsuite bằng file Excel mới (hỏi xác nhận, có thể lưu lên GitHub)":"Nhập dữ liệu từ file Excel vào bảng này (khớp theo tên cột; có cột mã/tên thì cập nhật dòng trùng, dòng chưa có thì thêm mới)"}">⬆ Nhập Excel</button><button class="btn" data-t="xlsx">⬇ Xuất Excel (đang lọc)</button><button class="btn" data-t="csv">⬇ Xuất CSV</button>${sh.pay?`<button class="btn" data-t="ktnh" title="Danh sách phiếu chi (PAY) của tất cả mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất đang chờ thanh toán: tick để chọn, xuất Excel gửi KTNH">📤 Xuất cho KTNH</button><button class="btn" data-t="ftc" title="Báo cáo PAY cho Phòng tài chính: trạng thái và số ngày dừng ở từng bước duyệt (lấy từ lịch sử phê duyệt Odoo)">📊 Báo cáo PAY (Tài chính)</button>`:""}<span class="grow"></span><button class="btn sm" data-t="cols" title="Chọn cột muốn hiện/ẩn trong bảng này (không xóa dữ liệu)">👁 Chọn cột hiển thị${hid.size?" (đang ẩn "+hid.size+")":""}</button><button class="btn sm" data-t="rzreset" title="Trả độ rộng các cột về mặc định">↔ Đặt lại độ rộng cột</button></div>
     ${hid.size?`<div class="hidbar">Cột đang ẩn: ${sh.cols.filter(c=>hid.has(c.idx)).map(c=>`<button class="btn sm" data-showcol="${c.idx}" title="Hiện lại cột này">＋ ${esc(c.type==="flag"?"TT trước":colLabel(c))}</button>`).join("")}<button class="btn sm" data-showcol="all">Hiện tất cả</button></div>`:""}
     <div class="tablewrap ${sh.wf?"cards":""}"><table class="${sh.wf?"cardtbl":""}"><thead><tr><th title="Số thứ tự các dòng đang hiển thị (tự đánh lại 1, 2, 3… theo bộ lọc/tìm kiếm/sắp xếp hiện tại)">STT</th><th class="flag"><input type="checkbox" data-selall title="Chọn tất cả dòng đang hiện"></th>${sh.checklist?"<th class=\"flag\">Trạng thái</th>":""}`+
-    cols.map(c=>{const on=u.cf[c.idx]?" on":"";const lab=c.type==="flag"?"TT trước":colLabel(c);return `<th data-s="${c.idx}" class="${c.type==="flag"?"flag":""}" title="${c.type==="flag"?"Tick = PO thanh toán trước (luồng có Chờ làm TT / Đã gửi UNC)":""}">${esc(lab)}${u.sort&&u.sort.i===c.idx?(u.sort.dir>0?" ▲":" ▼"):""}<button class="fb${on}" data-f="${c.idx}" title="Lọc cột này">▾</button></th>`}).join("")+`<th></th></tr></thead><tbody>`;
+    cols.map(c=>{const on=u.cf[c.idx]?" on":"";const lab=c.type==="flag"?"TT trước":colLabel(c);return `<th data-s="${c.idx}" class="${c.type==="flag"?"flag":colAl(sh,c)}" title="${c.type==="flag"?"Tick = PO thanh toán trước (luồng có Chờ làm TT / Đã gửi UNC)":""}">${esc(lab)}${u.sort&&u.sort.i===c.idx?(u.sort.dir>0?" ▲":" ▼"):""}<button class="fb${on}" data-f="${c.idx}" title="Lọc cột này">▾</button></th>`}).join("")+`<th></th></tr></thead><tbody>`;
   let ckN={act:0,done:0},lastG=null,lastC=null; // tab CV theo ngày: nhóm “Đang thực hiện” ở trên, “Hoàn thành” ở dưới; trong mỗi nhóm chia theo loại việc (Nhắc chị Hương / In đề nghị TT / Mua hàng); đều đóng/mở được
   if(sh.checklist){const A=[],D=[],ci=r=>CK_CATS.findIndex(c=>c[0]===ckCat(sh,r));rows.forEach(r=>(ckDone(sh,r)?D:A).push(r));
     const by=a=>a.map((r,i)=>[r,i]).sort((x,y)=>ci(x[0])-ci(y[0])||x[1]-y[1]).map(x=>x[0]); // giữ thứ tự sắp xếp hiện tại trong từng loại
@@ -5615,7 +5629,7 @@ function renderTable(sh,fr){
       if(v!=null&&sh.checklist&&typeof v==="string"&&(/^tham chiếu$/i.test(c.name.trim())||c.idx===sh.title))cell=refCell(String(v),/^in giấy/.test(norm(r.v[sh.title]))); // Tên việc + Tham chiếu: PAY mở Odoo, PO / NCC nhảy sang PO 360°
       if(v!=null&&c.idx===sh.title&&/mã đơn|số po|^po$/i.test(c.name))cell=`<a class="ol" href="#" data-code="${esc(v)}" title="Mở Odoo để tìm đơn này">${cell}</a>`+(sh.wf?" "+mrpBadge(v,r.done):"");
       if(v!=null&&sh.wf&&/^nhà cung cấp$/i.test(c.name))cell=`<a class="sl" href="#" data-sup="${c.idx}" data-v="${esc(v)}" title="Bấm để lọc các PO của nhà cung cấp này">${cell}</a>`;
-      const cls=typeof v==="number"?"num":(c.type==="text"?"txt":"");
+      const cls=(typeof v==="number"?"num":(c.type==="text"?"txt":""))+" "+colAl(sh,c);
       const edited=state.pending.has(pkey(si,r.n,c.idx));
       h+=`<td class="${cls} ${edited?"ed":""} ${c.idx===sh.title||c.idx===sh.sub?"wide":""}" data-l="${esc(colLabel(c))}" data-r="${r.n}" data-c="${c.idx}" ${c.type==="text"&&v?`title="${esc(v)}"`:""}>${cell}</td>`}
     h+=sh.ext?`<td></td></tr>`:`<td><button class="rowdel" data-del="${r.n}" title="Xóa dòng này">🗑</button></td></tr>`;
