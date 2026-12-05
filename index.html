@@ -1677,6 +1677,10 @@ table.hist td { vertical-align: top; }
 .chtog { margin: 4px 0 8px; }
 /* Bảng Xuất cho KTNH & Báo cáo Phòng TC: căn giữa (ngang + dọc), kẻ mờ giữa các cột */
 #kTbl th, #kTbl td, #fTbl th, #fTbl td { vertical-align: middle !important; text-align: center !important; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+#fRem th, #fRem td { vertical-align: middle !important; text-align: center !important; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+#fRem th:first-child, #fRem td:first-child { border-left: 0; }
+#fRem th:last-child, #fRem td:last-child { border-right: 0; }
+#fRem td:nth-child(3) { text-align: right !important; }
 #kTbl th.num, #kTbl td.num, #fTbl th:nth-child(3), #fTbl td:nth-child(3) { text-align: right !important; }
 #kTbl th:first-child, #kTbl td:first-child, #fTbl th:first-child, #fTbl td:first-child { border-left: 0; }
 #kTbl th:last-child, #kTbl td:last-child, #fTbl th:last-child, #fTbl td:last-child { border-right: 0; }
@@ -6143,7 +6147,7 @@ async function openFinRep(){
   const fill=()=>{const L=view(),V=L.slice(0,finSt.shown),sum=L.reduce((a,x)=>a+x.amt,0),nh=ktnhS.items.length&&!ktnhS.items.some(x=>x.h&&Object.keys(x.h).length);
     m.querySelector("#fBar").textContent=(nh?"⚠ Dữ liệu chưa có mốc chuyển trạng thái: bấm “🔄 Đồng bộ PAY” (tick “đọc lại toàn bộ” ở bảng KTNH nếu cần). ":"")+`${L.length} phiếu · tổng ${fmtN(sum)} đ`+(ktnhS.synced?` · đồng bộ lúc ${new Date(ktnhS.synced.replace(" ","T")+"Z").toLocaleString("vi-VN")}`:"");
     const nn=v=>v===""?"":v+" ngày";
-    m.querySelector("#fTbl").innerHTML=`<thead><tr><th>Số PAY</th><th>Người thụ hưởng</th><th>Số tiền</th><th>Mã nguồn</th><th>Trạng thái</th><th>Ngày lập đề nghị</th><th>Dừng ở KTT duyệt</th><th>Dừng ở Chờ thanh toán</th><th>Dừng ở KTNH xác nhận</th><th>Ngày nhận chứng từ (KTNH)</th><th>Số ngày chờ Phòng TC TT</th></tr></thead><tbody>`+
+    m.querySelector("#fTbl").innerHTML=`<thead><tr><th>Số PAY</th><th>Người thụ hưởng</th><th>Số tiền</th><th>Nguồn TT</th><th>Trạng thái</th><th>Ngày lập đề nghị</th><th>Dừng ở KTT duyệt</th><th>Dừng ở Chờ thanh toán</th><th>Dừng ở KTNH xác nhận</th><th>Ngày nhận chứng từ (KTNH)</th><th>Số ngày chờ Phòng TC TT</th></tr></thead><tbody>`+
       (V.map(x=>`<tr><td>${x.man?esc(x.no||"(tự nhập)"):`<a href="${FIN_LINK}${esc(x.id)}" target="_blank" rel="noopener">${esc(x.no||x.id)}</a>`}</td><td>${esc(x.ncc)}</td><td style="text-align:right">${fmtN(x.amt)}</td><td>${esc(x.code)}</td><td>${esc(x.st)}</td><td>${dd(x.req)}</td><td style="text-align:right">${nn(x.dKtt)}</td><td style="text-align:right">${nn(x.dCtt)}</td><td style="text-align:right">${nn(x.dKn)}</td><td>${dd(x.tk)}</td><td style="text-align:right;font-weight:600">${nn(x.cho)}</td></tr>`).join("")||`<tr><td colspan="11" class="sub">Không có phiếu.</td></tr>`)+`</tbody>`+(L.length>V.length?`<tfoot><tr><td colspan="11"><button class="btn" id="fMore">Hiện thêm (còn ${L.length-V.length})</button></td></tr></tfoot>`:"");
     const mo=m.querySelector("#fMore");if(mo)mo.onclick=()=>{finSt.shown+=300;fill()};remFill()};
   m.querySelector("#fCo").onchange=e=>{finSt.co=e.target.value;finSt.shown=300;filters();fill()};
@@ -6173,7 +6177,7 @@ async function openFinRep(){
     const box=m.querySelector("#fRem"),c=remCfg();
     box.innerHTML=`<div class="sub" style="margin:8px 0 10px">Lấy các phiếu <b>chưa thanh toán</b> theo bộ lọc <b>công ty</b> và <b>người lập</b> đang chọn ở trên (mặc định: Nguyễn Đức Hiếu). Phiếu đạt số ngày dừng ở chặng đó thì vào danh sách. Tin nhắn = <b>{xưng hô} {cụm từ hành động} {số PAY} {tình trạng} {lời kết}</b>. Trong ô tình trạng dùng <code>{n}</code> số phiếu, <code>{tong}</code> tổng tiền, <code>{ngay}</code> số ngày lâu nhất.</div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><label class="sub">Lời kết chung <input id="rEnd" value="${esc(c.end)}" style="width:220px"></label><button class="btn sm" id="rReset" title="Đặt lại toàn bộ cấu hình nhắc nhở về mặc định">↺ Mặc định</button></div>`+
-    REM_G.map(g=>`<div class="card" style="margin:0 0 12px" data-g="${g.id}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${g.ic} ${esc(g.t)}</b><span class="chip" style="--c:#2563eb" id="rc-${g.id}"></span><span class="sub" id="rs-${g.id}"></span><span style="flex:1"></span><button class="btn sm" data-cp="${g.id}|msg">📋 Tin nhắn</button><button class="btn sm" data-cp="${g.id}|tbl">📋 Bảng</button><button class="btn sm" data-cp="${g.id}|all" style="font-weight:700">📋 Cả hai</button><button class="btn sm" data-img="${g.id}|copy" title="Vẽ bảng thành ảnh rồi sao chép, dán thẳng vào Zalo">🖼 Sao chép ảnh</button><button class="btn sm" data-img="${g.id}|jpg" title="Tải bảng về dạng ảnh JPG">⬇ Tải JPG</button></div>
+    REM_G.map(g=>`<div class="card" style="margin:0 0 12px" data-g="${g.id}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${g.ic} ${esc(g.t)}</b><span class="chip" style="--c:#2563eb" id="rc-${g.id}"></span><span class="sub" id="rs-${g.id}"></span><span style="flex:1"></span><button class="btn sm" data-both="${g.id}" style="font-weight:700" title="Sao chép cùng lúc tin nhắn và ảnh bảng, dán vào Zalo">📋 Sao chép tin nhắn + ảnh</button></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:flex-end">
         <label class="sub">Ngày ≥ <input type="number" min="0" data-k="days" value="${remVal(c,g,"days")}" style="width:60px"></label>
         <label class="sub">Xưng hô <input data-k="xh" value="${esc(remVal(c,g,"xh"))}" style="width:150px"></label>
@@ -6201,11 +6205,15 @@ async function openFinRep(){
       const cv=document.createElement("canvas");cv.width=W*S;cv.height=H*S;const c=cv.getContext("2d");c.scale(S,S);
       c.fillStyle="#fff";c.fillRect(0,0,W,H);c.fillStyle="#e8edf3";c.fillRect(0,0,W,rh);
       c.textBaseline="middle";c.strokeStyle="#9aa5b1";c.lineWidth=1;
-      const row=(r,y,bold)=>{let x=0;r.forEach((v,i)=>{c.font=(bold?"bold ":"")+F;c.fillStyle="#111";c.textAlign=i===2&&!bold?"right":"left";c.fillText(String(v),i===2&&!bold?x+cw[i]-pd:x+pd,y+rh/2);x+=cw[i]})};
+      const row=(r,y,bold)=>{let x=0;r.forEach((v,i)=>{c.font=(bold?"bold ":"")+F;c.fillStyle="#111";const rt=i===2&&!bold;c.textAlign=rt?"right":"center";c.fillText(String(v),rt?x+cw[i]-pd:x+cw[i]/2,y+rh/2);x+=cw[i]})};
       row(T.head,0,true);T.rows.forEach((r,k)=>row(r,rh*(k+1),false));
       for(let k=0;k<=T.rows.length+1;k++){c.beginPath();c.moveTo(0,k*rh+.5);c.lineTo(W,k*rh+.5);c.stroke()}
       let x=0;for(let i=0;i<=cw.length;i++){c.beginPath();c.moveTo(x+.5,0);c.lineTo(x+.5,H);c.stroke();x+=cw[i]||0}
       return cv};
+    box.querySelectorAll("[data-both]").forEach(b=>b.onclick=()=>{const gid=b.dataset.both,T=remData[gid],msg=box.querySelector("#rm-"+gid).textContent;
+      if(!msg||!T||!T.rows.length)return toast("Chưa có phiếu nào để nhắc.",true);
+      if(!(navigator.clipboard&&window.ClipboardItem))return toast("Trình duyệt không cho sao chép ảnh, hãy dùng Chrome hoặc Edge qua https.",true);
+      remCanvas(T).toBlob(bl=>navigator.clipboard.write([new ClipboardItem({"image/png":bl,"text/plain":new Blob([msg],{type:"text/plain"})})]).then(()=>toast("Đã sao chép tin nhắn + ảnh. Dán vào Zalo bằng Ctrl+V (nếu Zalo chỉ nhận ảnh, dán tin nhắn riêng)."),e=>toast("Không sao chép được ("+e.message+").",true)),"image/png")});
     box.querySelectorAll("[data-img]").forEach(b=>b.onclick=()=>{const [gid,kind]=b.dataset.img.split("|"),T=remData[gid];
       if(!T||!T.rows.length)return toast("Chưa có phiếu nào để tạo ảnh.",true);
       const cv=remCanvas(T);
@@ -6227,7 +6235,7 @@ async function openFinRep(){
       box.querySelector("#rs-"+g.id).textContent=L.length?`tổng ${fmtN(sum)} đ · lâu nhất ${mx} ngày`:"không có phiếu đạt ngưỡng";
       const tt=String(remVal(c,g,"tt")).replace(/\{n\}/g,L.length).replace(/\{tong\}/g,fmtN(sum)).replace(/\{ngay\}/g,mx);
       box.querySelector("#rm-"+g.id).textContent=L.length?[remVal(c,g,"xh"),remVal(c,g,"act"),L.map(o=>o.x.no||o.x.id).join(", "),tt,c.end].map(v=>String(v||"").trim()).filter(Boolean).join(" "):"";
-      const head=["Số PAY","Người thụ hưởng","Số tiền","Mã nguồn",g.id==="tp"?"Ngày làm đề nghị":"Số ngày trễ"],rows=L.map(o=>[o.x.no||String(o.x.id),o.x.ncc,fmtN(o.x.amt),o.x.code||"",g.id==="tp"?dd(o.x.req):o.d+" ngày"]);
+      const head=["Số PAY","Người thụ hưởng","Số tiền","Nguồn TT",g.id==="tp"?"Ngày làm đề nghị":"Số ngày trễ"],rows=L.map(o=>[o.x.no||String(o.x.id),o.x.ncc,fmtN(o.x.amt),o.x.code||"",g.id==="tp"?dd(o.x.req):o.d+" ngày"]);
       remData[g.id]={head,rows};
       box.querySelector("#rt-"+g.id).innerHTML=L.length?`<thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>`+L.map((o,i)=>`<tr><td><a href="${FIN_LINK}${esc(o.x.id)}" target="_blank" rel="noopener">${esc(o.x.no||o.x.id)}</a></td>${rows[i].slice(1).map((v,j)=>`<td${j===1?' style="text-align:right"':""}>${esc(v)}</td>`).join("")}</tr>`).join("")+`</tbody>`:"";
     }
@@ -6238,7 +6246,7 @@ async function openFinRep(){
   m.querySelector("#fSync").onclick=async()=>{await ktnhSync(false);filters();fill()};
   m.querySelector("#fExp").onclick=()=>{const L=view();if(!L.length){toast("Không có phiếu để xuất.",true);return}
     const D=v=>v==null||v===""?"":new Date(v+12*36e5); // 12h trưa UTC: giữ đúng ngày khi định dạng
-    downloadXlsx("PAY",["Số PAY","Người thụ hưởng","Số tiền (VND)","Mã nguồn","Trạng thái","Ngày lập đề nghị","Số ngày dừng ở KTT duyệt","Số ngày dừng ở Chờ thanh toán","Số ngày dừng ở KTNH xác nhận","Ngày nhận chứng từ (KTNH)","Số ngày chờ Phòng TC TT","Link Odoo"],
+    downloadXlsx("PAY",["Số PAY","Người thụ hưởng","Số tiền (VND)","Nguồn TT","Trạng thái","Ngày lập đề nghị","Số ngày dừng ở KTT duyệt","Số ngày dừng ở Chờ thanh toán","Số ngày dừng ở KTNH xác nhận","Ngày nhận chứng từ (KTNH)","Số ngày chờ Phòng TC TT","Link Odoo"],
       L.map(x=>[x.no,x.ncc,x.amt,x.code,x.st,D(x.req),x.dKtt,x.dCtt,x.dKn,D(x.tk),x.cho,x.man?"":FIN_LINK+x.id]),"PAY_TaiChinh_"+ktnhToday()+".xlsx");
     toast(`Đã xuất ${L.length} phiếu cho Phòng tài chính.`)};
   ktnhFill=()=>{filters();fill()};ktnhRefreshBar=()=>{};
