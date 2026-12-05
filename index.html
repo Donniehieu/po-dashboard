@@ -456,6 +456,8 @@ a.btn {
   flex-direction: column;
   gap: 6px;
 }
+#pinTabs .btn.on { background: var(--accent, #2563eb); color: #fff; }
+body.viewmode .rowdel, body.viewmode [data-t="add"], body.viewmode [data-t="deln"], body.viewmode [data-t="imp"], body.viewmode #btnSync, body.viewmode #btnExtend, body.viewmode #btnMrp, body.viewmode #btnPushOther, body.viewmode #btnPushCloud, body.viewmode #chkAuto, body.viewmode label.auto:has(#chkAuto) { display: none !important; }
 .tgrp .gl2 .btn {
   text-align: left;
   justify-content: flex-start;
@@ -2115,6 +2117,7 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
 <header class="top">
   <h1>📋 My working space</h1>
   <span class="fname" id="fname"></span>
+  <span class="sub" id="modeBadge" style="font-weight:700"></span>
   <span id="saveState" class="sub"></span>
   <span id="odooState" class="sub"></span>
   <label class="auto" title="Tự động lưu sau mỗi lần sửa (khi đã kết nối GitHub hoặc chọn file bằng Chrome/Edge)"><input type="checkbox" id="chkAuto" checked> Tự động lưu</label>
@@ -2122,6 +2125,7 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
   <span class="navbtns"><button class="btn sm" id="navBack" title="Quay lại bước trước (Alt+←): tab / bộ lọc trước đó" disabled>◀ Lùi</button><button class="btn sm" id="navFwd" title="Tới bước kế (Alt+→)" disabled>Tiến ▶</button></span>
   <span class="grow"></span>
   <a class="btn sm" id="lnkBuy" href="https://muahangthongminh.purchasing-online.workers.dev/" target="_blank" rel="noopener noreferrer" title="Mở trang Mua hàng thông minh trong tab mới">🛒 Mua hàng thông minh</a>
+  <button class="btn sm" id="btnExtend" hidden title="GHI vào Odoo: dời Ngày nhận hàng dự kiến của các PO quá hạn thành hôm nay + 2 ngày (theo lịch máy)">📅 PO dời lịch nhận hàng</button>
   <button class="btn sm" id="btnNotify" title="Nhắc việc trễ bằng thông báo của trình duyệt (khi đang mở trang)">🔔 Bật Thông báo</button>
   <button class="btn sm" id="btnTheme" title="Đổi giao diện sáng/tối">🌓</button>
   <div class="tgrp" id="grpLoad"><button type="button" class="gt" aria-expanded="false" aria-haspopup="true">Load dữ liệu <i>▾</i></button><div class="gb" role="group" aria-label="Load dữ liệu"><div class="gh"><b>Load dữ liệu</b><button type="button" class="gx" aria-label="Đóng">✕</button></div><div class="gl2">
@@ -2133,9 +2137,22 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
     <button class="btn sm" id="btnPushCloud" hidden title="Đẩy file đang mở lên cloud riêng của bạn (Google Drive qua Apps Script)">☁ Đẩy lên cloud riêng</button>
   </div></div></div>
   <div class="tgrp" id="grpSync"><button type="button" class="gt" aria-expanded="false" aria-haspopup="true">Đồng bộ Odoo thủ công <i>▾</i></button><div class="gb" role="group" aria-label="Đồng bộ Odoo thủ công"><div class="gh"><b>Đồng bộ Odoo thủ công</b><button type="button" class="gx" aria-label="Đóng">✕</button></div><div class="gl2">
+    <div style="display:flex;gap:4px;flex-wrap:wrap" id="pinTabs"><button type="button" class="btn sm on" data-pt="sync">🔄 Đồng bộ</button><button type="button" class="btn sm" data-pt="enter">🔑 Nhập mã PIN</button><button type="button" class="btn sm" data-pt="change">♻ Đổi mã PIN</button></div>
+    <div data-pp="sync" style="display:flex;flex-direction:column;gap:6px">
     <button class="btn sm" id="btnSync" hidden title="Yêu cầu GitHub chạy đồng bộ từ Odoo ngay">🔄 Đồng bộ Odoo</button>
     <button class="btn sm" id="btnRefresh" hidden>↻ Tải lại</button>
     <button class="btn sm" id="btnMrp" hidden title="Bật/tắt việc đồng bộ kế hoạch sản xuất (lệnh SX đang thiếu NVL) từ Odoo. Ghi thẳng vào scripts/config.json trên GitHub, không cần sửa code">🏭 Kế hoạch sản xuất: …</button>
+    </div>
+    <div data-pp="enter" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="pinEnterInfo"></div>
+      <input type="password" id="pinIn" placeholder="Nhập mã PIN" autocomplete="new-password" name="x-pin" style="width:100%">
+      <button type="button" class="btn sm primary" id="pinGo">🔓 Mở chế độ sửa</button>
+      <button type="button" class="btn sm" id="pinView" hidden>🔒 Chuyển về chế độ xem</button></div>
+    <div data-pp="change" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="pinChInfo"></div>
+      <input type="password" id="pinOld" placeholder="Mã PIN cũ" autocomplete="new-password" name="x-pinold" style="width:100%">
+      <input type="password" id="pinNew" placeholder="Mã PIN mới (từ 4 ký tự)" autocomplete="new-password" name="x-pinnew" style="width:100%">
+      <button type="button" class="btn sm primary" id="pinSet">💾 Đổi mã PIN</button>
+      <button type="button" class="btn sm" id="pinRand" title="Tạo mã PIN ngẫu nhiên, lưu lên git và báo đã cập nhật">🎲 Tạo mã PIN ngẫu nhiên</button>
+      <div id="pinRes" class="sub"></div></div>
   </div></div></div>
   <div class="tgrp" id="grpAuto"><button type="button" class="gt" aria-expanded="false" aria-haspopup="true">Auto nhập liệu <i>▾</i></button><div class="gb" role="group" aria-label="Auto nhập liệu"><div class="gh"><b>Auto nhập liệu</b><button type="button" class="gx" aria-label="Đóng">✕</button></div><div class="gl2">
     <button class="btn sm" id="btnImport" hidden title="Gộp file Excel xuất từ Odoo vào dữ liệu nguồn">⬆ Nhập file Odoo</button>
@@ -2196,6 +2213,17 @@ const fmtDS=d=>String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).pa
 const fmtN=n=>Number(n).toLocaleString("vi-VN",{maximumFractionDigits:2});
 function fmtBig(n){return fmtN(n)} // hiện đúng số tiền, không làm tròn triệu/tỷ
 const store={get(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+/* ===== Chế độ xem / sửa theo mã PIN =====
+   Mặc định mọi máy ở chế độ XEM (kể cả khi bỏ ?mode=view khỏi link); chỉ sửa được phần Xuất cho KTNH.
+   Nhập đúng mã PIN (tab trong “Đồng bộ Odoo thủ công”) mới mở chế độ sửa toàn bộ. Sai 5 lần: máy này bị khóa ở chế độ xem.
+   Lưu ý: đây là khóa ở giao diện (token GitHub vẫn ghi được), chỉ ngăn thao tác nhầm; muốn chặn thật phải dùng token riêng. */
+const PIN_K={ok:"qlcv:pin:ok",ver:"qlcv:pin:ver",fails:"qlcv:pin:fails",lock:"qlcv:pin:locked"},PIN_MAX=5;
+const LINK_VIEW=new URLSearchParams(location.search).get("mode")==="view";
+const pinLocked=()=>store.get(PIN_K.lock)===true;
+let EDIT=!LINK_VIEW&&!pinLocked()&&store.get(PIN_K.ok)===true;
+const viewOnly=()=>!EDIT;
+const PIN_FILES=/(^|\/)(pay-ktnh(-manual)?\.json|pin\.json|PIN-moi\.txt)$/; // file được ghi khi đang ở chế độ xem: dữ liệu KTNH và mã PIN
+const VIEW_MSG="Đang ở chế độ chỉ xem. Nhập mã PIN (Đồng bộ Odoo thủ công → Nhập mã PIN) để sửa.";
 
 /* ============ Đọc .xlsx (không cần thư viện ngoài) ============ */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -2765,6 +2793,7 @@ async function ghFetchFile(){
   return {buf,sha:j.sha,name:j.name};
 }
 async function ghPutFile(bytes,msg){
+  if(viewOnly())throw new Error(VIEW_MSG);
   const c=ghCfg();
   const r=await fetch(ghUrl(c,`contents/${ghPath(c)}`),{method:"PUT",headers:{...ghHead(c),"Content-Type":"application/json"},
     body:JSON.stringify({message:msg,content:bufToB64(bytes),sha:state.sha,branch:c.branch||"main"})});
@@ -2808,6 +2837,7 @@ async function ghFetchPath(path,ckey){
   const o={etag:r.headers.get("ETag"),buf,sha:j.sha,name:j.name,src:"GitHub",ts:Date.now()};kvSet(ckey,o);return o;
 }
 async function ghPutPath(path,bytes,msg){
+  if(viewOnly()&&!PIN_FILES.test(path))throw new Error(VIEW_MSG);
   const c=ghCfg(),base=ghUrl(c,"contents/"+path.split("/").map(encodeURIComponent).join("/"));
   let sha;const g=await fetch(base+"?ref="+encodeURIComponent(c.branch||"main"),{headers:ghHead(c),cache:"no-store"});
   if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw new Error("GitHub trả lỗi "+g.status+" khi kiểm tra file");
@@ -3031,7 +3061,7 @@ async function loadBuffer(buf,name,opts={}){
     $("#btnRefresh").hidden=!(state.handle||state.src==="github"||state.src==="cloud");
     $("#btnPushCloud").hidden=!(cloudReady()&&state.src==="local");
     $("#btnImport").hidden=false;
-    $("#btnSync").hidden=!(ghReady()&&state.src==="github"&&isMainPath());
+    $("#btnSync").hidden=!(ghReady()&&state.src==="github"&&isMainPath());$("#btnExtend").hidden=$("#btnSync").hidden;
     $("#btnMrp").hidden=!ghReady();if(ghReady())mrpReadCfg().then(mrpBtn);
     $("#btnPushOther").hidden=!(ghReady()&&state.src==="local");
     renderTabs();render();updateChrome();notifyDaily();if(view)restoreView(view);
@@ -3094,8 +3124,101 @@ $("#ghSave").onclick=async()=>{
   store.set(GH_KEY,c);$("#dlg").close();await loadFromGitHub();
 };
 $("#btnSync").onclick=()=>requestSync(true);
+/* Dời Ngày nhận hàng dự kiến của PO quá hạn trên Odoo = hôm nay (lịch máy) + 2 ngày. Chạy bằng GitHub Actions (extend-overdue.yml), có bước xác nhận */
+$("#btnExtend").onclick=async()=>{
+  if(viewOnly())return toast(VIEW_MSG,true);
+  const c=ghCfg(),d=new Date(),n=new Date(d.getFullYear(),d.getMonth(),d.getDate()+2),f=x=>String(x.getDate()).padStart(2,"0")+"/"+String(x.getMonth()+1).padStart(2,"0")+"/"+x.getFullYear();
+  if(!ghReady()){toast("Chưa kết nối GitHub.",true);return}
+  let apply=confirm(`GHI VÀO ODOO THẬT
+
+Các PO của bạn đã xác nhận, chưa nhận đủ hàng và có Ngày nhận hàng dự kiến trước hôm nay (${f(d)}) sẽ được dời thành ${f(n)} (hôm nay + 2 ngày).
+
+Bấm OK để dời ngày. Bấm Hủy để chọn chế độ chỉ xem danh sách.`);
+  if(!apply&&!confirm("Chạy chế độ xem trước (chỉ liệt kê PO sẽ dời, không ghi vào Odoo)?"))return;
+  try{
+    const r=await fetch(ghUrl(c,"actions/workflows/extend-overdue.yml/dispatches"),{method:"POST",headers:{...ghHead(c),"Content-Type":"application/json"},body:JSON.stringify({ref:c.branch||"main",inputs:{apply:apply?"true":"false",days:"2"}})});
+    if(r.status!==204){toast("Không gửi được yêu cầu ("+r.status+"). Cần mã truy cập quyền Actions: Read and write và file extend-overdue.yml trên GitHub.",true);return}
+    toast(apply?"Đã gửi yêu cầu dời ngày PO quá hạn lên Odoo. Xem kết quả ở thẻ Actions trên GitHub; bấm “🔄 Đồng bộ Odoo” sau vài phút để cập nhật dashboard.":"Đã gửi yêu cầu xem trước (không ghi Odoo). Xem danh sách ở thẻ Actions trên GitHub.");
+  }catch(e){toast("Không gửi được yêu cầu: "+e.message,true)}
+};
+/* ---- Mã PIN: kiểm tra, đổi, ngẫu nhiên; trạng thái xem/sửa ---- */
+const PIN_PATH=()=>ktnhDir()+"pin.json",PIN_TXT=()=>ktnhDir()+"PIN-moi.txt";
+const pinHex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+async function pinHash(salt,pin){if(!(window.crypto&&crypto.subtle))throw new Error("Trình duyệt không hỗ trợ mã hóa (cần mở trang bằng https hoặc localhost)");return pinHex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("mws:"+salt+":"+pin)))}
+async function pinLoad(){ // {salt,h}, hoặc null khi chưa thiết lập PIN
+  if(!ghReady())throw new Error("Chưa kết nối GitHub nên chưa kiểm tra được mã PIN");
+  const c=ghCfg(),r=await fetch(ghUrl(c,"contents/"+PIN_PATH().split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:ghHead(c),cache:"no-store"});
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error("GitHub trả lỗi "+r.status+" khi đọc mã PIN");
+  const j=await r.json();return JSON.parse(new TextDecoder().decode(b64ToBuf(j.content)));
+}
+function setMode(on,hash,init){
+  EDIT=!!on&&!LINK_VIEW&&!pinLocked();
+  if(!init){if(EDIT){store.set(PIN_K.ok,true);if(hash)store.set(PIN_K.ver,hash)}else store.set(PIN_K.ok,false)} // lúc mở trang không ghi đè trạng thái đã lưu (vd. mở bằng link ?mode=view)
+  document.body.classList.toggle("viewmode",!EDIT);
+  const b=$("#modeBadge");if(b){b.textContent=EDIT?"✏ Chế độ sửa":"👁 Chế độ xem";b.style.color=EDIT?"var(--ok)":"var(--mute)"}
+  const v=$("#pinView");if(v)v.hidden=!EDIT;
+  if(typeof updateChrome==="function"&&state.sheets.length){try{render();updateChrome()}catch(e){}}
+}
+function pinFail(){ // đếm lần sai; đủ PIN_MAX lần thì máy này bị khóa ở chế độ xem
+  const n=(store.get(PIN_K.fails)||0)+1;store.set(PIN_K.fails,n);
+  if(n>=PIN_MAX){store.set(PIN_K.lock,true);setMode(false);pinInfo();return "Sai "+PIN_MAX+" lần: máy này đã bị khóa ở chế độ chỉ xem."}
+  return "Mã PIN không đúng (còn "+(PIN_MAX-n)+" lần thử).";
+}
+function pinInfo(){
+  const t=pinLocked()?"⛔ Máy này đã bị khóa ở chế độ chỉ xem (nhập sai "+PIN_MAX+" lần).":LINK_VIEW?"Đang mở bằng link chế độ xem (?mode=view). Nhập đúng PIN vẫn có thể bỏ link này để mở chế độ sửa.":EDIT?"✔ Đang ở chế độ sửa.":"Đang ở chế độ chỉ xem (chỉ sửa được phần Xuất cho KTNH).";
+  const a=$("#pinEnterInfo"),b=$("#pinChInfo");if(a)a.textContent=t;if(b)b.textContent=pinLocked()?t:"Nhập mã PIN cũ rồi đặt mã mới. Lần đầu chưa có mã thì bỏ trống ô cũ.";
+  const g=$("#pinGo");if(g)g.disabled=pinLocked();
+}
+async function pinWrite(newPin,rand){
+  const salt=pinHex(crypto.getRandomValues(new Uint8Array(8))),h=await pinHash(salt,newPin),t=new Date().toLocaleString("vi-VN");
+  await ghPutPath(PIN_PATH(),new TextEncoder().encode(JSON.stringify({salt,h,t},null,1)),"Dashboard: cập nhật mã PIN");
+  const txt=rand?`Mã PIN mới của My working space: ${newPin}\nĐã cập nhật lúc ${t}\n(File này được tạo khi bấm “Tạo mã PIN ngẫu nhiên”. Xóa file sau khi ghi nhớ.)\n`:`Mã PIN đã đổi trực tiếp lúc ${t}. Mã PIN không được lưu ở file này.\n`;
+  try{await ghPutPath(PIN_TXT(),new TextEncoder().encode(txt),"Dashboard: mã PIN đã được cập nhật")}catch(e){console.error(e)}
+  store.set(PIN_K.fails,0);if(EDIT)store.set(PIN_K.ver,h);
+  return h;
+}
+async function pinCheckStored(){ // PIN đã đổi ở máy khác thì máy này quay về chế độ xem
+  if(!EDIT||!ghReady())return;
+  try{const d=await pinLoad();if(d&&d.h!==store.get(PIN_K.ver)){setMode(false);toast("Mã PIN đã được đổi, hãy nhập lại để sửa dữ liệu.",true)}}catch(e){}
+}
+(function(){
+  const sw=k=>{document.querySelectorAll("#pinTabs [data-pt]").forEach(b=>b.classList.toggle("on",b.dataset.pt===k));document.querySelectorAll("[data-pp]").forEach(d=>{const on=d.dataset.pp===k;d.hidden=!on;d.style.display=on?"flex":"none"});pinInfo()};
+  document.querySelectorAll("#pinTabs [data-pt]").forEach(b=>b.onclick=()=>sw(b.dataset.pt));
+  $("#pinGo").onclick=async()=>{
+    if(pinLocked())return toast("Máy này đã bị khóa ở chế độ chỉ xem.",true);
+    const pin=$("#pinIn").value;if(!pin)return toast("Hãy nhập mã PIN",true);
+    try{
+      const d=await pinLoad();
+      if(!d)return toast("Chưa thiết lập mã PIN. Vào tab Đổi mã PIN để đặt mã đầu tiên.",true);
+      if(await pinHash(d.salt,pin)===d.h){store.set(PIN_K.fails,0);$("#pinIn").value="";setMode(true,d.h);pinInfo();toast("Đã mở chế độ sửa ✔")}
+      else toast(pinFail(),true);
+    }catch(e){toast(e.message,true)}
+  };
+  $("#pinIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("#pinGo").click()});
+  $("#pinView").onclick=()=>{setMode(false);pinInfo();toast("Đã chuyển về chế độ xem")};
+  async function verifyOld(){
+    if(pinLocked()){toast("Máy này đã bị khóa ở chế độ chỉ xem.",true);return false}
+    const d=await pinLoad();if(!d)return true; // chưa có PIN: được đặt lần đầu
+    const old=$("#pinOld").value;if(!old){toast("Hãy nhập mã PIN cũ",true);return false}
+    if(await pinHash(d.salt,old)!==d.h){toast(pinFail(),true);return false}
+    return true;
+  }
+  $("#pinSet").onclick=async()=>{
+    const np=$("#pinNew").value;if(np.length<4)return toast("Mã PIN mới cần từ 4 ký tự",true);
+    try{if(!await verifyOld())return;const h=await pinWrite(np,false);if(!EDIT)setMode(true,h);else store.set(PIN_K.ver,h);
+      $("#pinOld").value=$("#pinNew").value="";$("#pinRes").textContent="";toast("Mã PIN đã được cập nhật ✔")}catch(e){toast(e.message,true)}
+  };
+  $("#pinRand").onclick=async()=>{
+    try{if(!await verifyOld())return;const np=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
+      const h=await pinWrite(np,true);if(!EDIT)setMode(true,h);else store.set(PIN_K.ver,h);
+      $("#pinOld").value=$("#pinNew").value="";$("#pinRes").innerHTML=`Mã PIN mới: <b style="font-size:16px;user-select:all">${np}</b><br>Đã lưu mã mới lên git.`;toast("Mã PIN đã được cập nhật ✔ (đã lưu lên git)")}catch(e){toast(e.message,true)}
+  };
+  setMode(EDIT,null,true);pinInfo();setTimeout(pinCheckStored,1500);
+})();
 /* Đẩy file mở từ máy lên GitHub, luôn vào thư mục GH_OTHER_DIR (không đụng data/PO-data.xlsx, data/history.json, đồng bộ Odoo) */
 $("#btnPushOther").onclick=async()=>{
+  if(viewOnly())return toast(VIEW_MSG,true);
   if(!ghReady()||state.src==="github"||!state.buf)return;
   if(state.pending.size||state.pendingDel.size){toast("Có thay đổi chưa lưu. Hãy lưu vào file trước rồi mới đẩy lên GitHub.",true);return}
   const name=state.fileName.replace(/[\\\/:*?"<>|]+/g,"_").trim();
@@ -3145,6 +3268,7 @@ async function loadFromCloud(silent){
   }catch(e){toast(e.message,true)}
 }
 async function cloudPut(bytes,force){
+  if(viewOnly())throw new Error(VIEW_MSG);
   const j=await clCall({action:"put",name:state.fileName,version:force?null:state.cloudVer,content:bufToB64(bytes)});
   if(j.conflict){const e=new Error("Dữ liệu trên cloud vừa được thay đổi từ nơi khác. Bấm “Tải lại” rồi sửa lại để không ghi đè.");throw e}
   state.cloudVer=j.version;
@@ -3197,6 +3321,7 @@ function showVal(v){
 const sameVal=(a,b)=>(a==null&&b==null)||(a instanceof Date&&b instanceof Date?+a===+b:a===b);
 const pkey=(si,n,c)=>si+"|"+n+"|"+c;
 function setCell(si,r,ci,val,keyOv){
+  if(viewOnly()){toast(VIEW_MSG,true);return}
   bump();
   const sh=state.sheets[si];const old=r.v[ci];
   if(sameVal(old,val))return false;
@@ -3212,6 +3337,7 @@ function setCell(si,r,ci,val,keyOv){
   return true;
 }
 function addRow(si,silent){
+  if(viewOnly()){toast(VIEW_MSG,true);return}
   const sh=state.sheets[si];
   const ix=sh.cols.find(c=>c.type==="index");
   const slot=sh.blank.length?sh.blank.shift():null; // dòng trống đã đánh sẵn STT thì dùng trước
@@ -3239,6 +3365,7 @@ function deleteRow(si,n){
   delRowCore(si,n);setStatus(sh);render();updateChrome();
 }
 function deleteRows(si,nums){
+  if(viewOnly()){toast(VIEW_MSG,true);return}
   const sh=state.sheets[si];if(!nums.length)return toast("Hãy tick chọn các dòng cần xóa ở cột đầu bảng",true);
   if(!confirm(`Xóa ${nums.length} dòng đã chọn khỏi sheet “${sh.name}”?\n\nNội dung các dòng sẽ bị xóa trong file Excel, có thể khôi phục trong tab Lịch sử. Đơn nào còn trên Odoo thì lần đồng bộ sau sẽ thêm lại.`))return;
   for(const n of nums)delRowCore(si,n);
@@ -3316,6 +3443,7 @@ function undoAll(){
   state.pending.clear();state.pendingDel.clear();state.saveErr=null;render();updateChrome();toast("Đã hoàn tác các thay đổi chưa lưu");
 }
 async function saveAll(auto){
+  if(viewOnly()){if(auto!==true)toast(VIEW_MSG,true);return}
   if(saving){again=true;return}
   if(state.stale){toast('Chưa tải được dữ liệu mới nhất từ GitHub nên chưa lưu (tránh ghi đè). Bấm ↻ Tải lại rồi thử lại.',true);return}
   if(!state.pending.size&&!state.pendingDel.size)return;
@@ -3424,7 +3552,7 @@ async function ghGetHistory(){
 }
 let pushingHist=false;
 async function pushHistory(){
-  if(pushingHist||!state.histQ.length)return;pushingHist=true;
+  if(viewOnly()||pushingHist||!state.histQ.length)return;pushingHist=true;
   try{
     const c=ghCfg();
     for(let i=0;i<3;i++){
@@ -5742,6 +5870,7 @@ function showOdooFail(run){
 }
 const hideOdooFail=()=>{$("#odooBar").hidden=true};
 async function requestSync(manual){
+  if(manual&&viewOnly()){toast(VIEW_MSG,true);return false}
   const c=ghCfg();
   if(!ghReady()){toast("Chưa kết nối GitHub, hãy nhập file Odoo thủ công.",true);return false}
   try{
