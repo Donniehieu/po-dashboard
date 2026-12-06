@@ -4633,14 +4633,36 @@ function tdScorePop(t,x,y){
   m.querySelectorAll("[data-tdmo]").forEach(a=>a.onclick=e=>{e.preventDefault();openErp(a.dataset.tdmo)});
   setTimeout(()=>{document.addEventListener("mousedown",out,true);document.addEventListener("keydown",esc2,true)},0);
 }
+/* ---- 📝 Ghi chú theo PO: lưu kèm bước hiện tại, đổi trạng thái là ghi chú tự xóa ---- */
+const tdNoteKey=t=>String(t.code||t.key);
+function tdNoteGet(t){const N=store.get("qlcv:tdNote")||{},k=tdNoteKey(t),o=N[k];if(!o)return "";if(o.step!==t.step){delete N[k];store.set("qlcv:tdNote",N);return ""}return o.text||""}
+function tdNoteSet(t,text){const N=store.get("qlcv:tdNote")||{},k=tdNoteKey(t);if(text&&text.trim())N[k]={step:t.step,text:text.trim()};else delete N[k];store.set("qlcv:tdNote",N)}
+function tdNotePop(t,x,y,edit){
+  document.querySelectorAll(".td-pop,.td-note").forEach(e=>e.remove());
+  const cur=tdNoteGet(t);
+  if(!edit&&!cur){toast("PO "+t.code+" chưa có ghi chú. Bấm trái nút Ghi chú để viết.");return}
+  const m=document.createElement("div");m.className="td-note";
+  m.style.cssText="position:fixed;z-index:9999;width:300px;background:var(--card,#fff);border:1px solid var(--line,#d0d5dd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px;font-size:13px";
+  m.innerHTML=`<div style="font-weight:600;margin-bottom:6px">📝 ${esc(t.code)} · ${esc(t.step)}</div>`+(edit?`<textarea style="width:100%;height:90px;box-sizing:border-box" placeholder="Viết ghi chú…">${esc(cur)}</textarea><div style="margin-top:6px;text-align:right"><button class="btn sm" data-c>Hủy</button> <button class="btn sm" data-s>Lưu</button></div>`:`<div style="white-space:pre-wrap">${esc(cur)}</div><div class="sub" style="margin-top:6px">Ghi chú tự xóa khi đổi trạng thái PO.</div>`);
+  document.body.appendChild(m);
+  m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+"px";m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+"px";
+  const close=()=>{m.remove();document.removeEventListener("mousedown",out,true)};
+  const out=e=>{if(!m.contains(e.target))close()};
+  setTimeout(()=>document.addEventListener("mousedown",out,true),0);
+  if(edit){const ta=m.querySelector("textarea");ta.focus();
+    m.querySelector("[data-c]").onclick=close;
+    m.querySelector("[data-s]").onclick=()=>{tdNoteSet(t,ta.value);close();toast(ta.value.trim()?"Đã lưu ghi chú "+t.code:"Đã xóa ghi chú "+t.code);renderToday()}}
+}
 document.addEventListener("contextmenu",e=>{
+  const nb=e.target.closest&&e.target.closest("[data-tdnote]");
+  if(nb&&state.active==="today"){const t=tdCompute().tasks.find(z=>z.key===nb.dataset.tdnote);if(t){e.preventDefault();e.stopPropagation();tdNotePop(t,e.clientX,e.clientY,false)}return}
   const li=e.target.closest&&e.target.closest("li[data-tdrow]");if(!li||state.active!=="today")return;
   const t=tdCompute().tasks.find(z=>z.key===li.dataset.tdrow);if(!t||!t.bd)return;
   e.preventDefault();tdScorePop(t,e.clientX,e.clientY);
 });
 function tdRow(t,extra,showQ){
   const sq=t.pay?null:seqOf(t.sh,t.r),k0=sq?sq.indexOf(t.step):-1,nx=k0>=0?sq[k0+1]:null;
-  const acts=`<div class="td-act"><button class="btn sm" data-tdadd="${esc(t.key)}" title="Thêm việc hằng ngày vào tab CV theo ngày">➕ Thêm việc</button>${nx&&nx!==WF_DONE?`<button class="btn sm" data-tdxong="${esc(t.key)}" title="Xong bước “${esc(t.step)}” → chuyển sang “${esc(nx)}”">✔ ${esc(nx)}</button>`:""}${t.zz?`<button class="btn sm" data-tdwake="${esc(t.key)}" title="Đưa việc về lại theo trạng thái thực tế ngay">↩ Đưa về</button>`:""}${(t.lite?!t.zz:(t.in&&t.q!==0))?`<button class="btn sm" data-tdsnz="${esc(t.key)}" title="Hoãn tới mốc xếp lại kế tiếp">💤</button>`:""}</div>`;
+  const acts=`<div class="td-act"><button class="btn sm" data-tdadd="${esc(t.key)}" title="Thêm việc hằng ngày vào tab CV theo ngày">➕ Thêm việc</button><button class="btn sm" data-tdnote="${esc(t.key)}" title="Bấm trái: viết ghi chú · Bấm phải: xem ghi chú (tự xóa khi đổi trạng thái PO)">${tdNoteGet(t)?"📝":"🗒"} Ghi chú</button>${nx&&nx!==WF_DONE?`<button class="btn sm" data-tdxong="${esc(t.key)}" title="Xong bước “${esc(t.step)}” → chuyển sang “${esc(nx)}”">✔ ${esc(nx)}</button>`:""}${t.zz?`<button class="btn sm" data-tdwake="${esc(t.key)}" title="Đưa việc về lại theo trạng thái thực tế ngay">↩ Đưa về</button>`:""}${(t.lite?!t.zz:(t.in&&t.q!==0))?`<button class="btn sm" data-tdsnz="${esc(t.key)}" title="Hoãn tới mốc xếp lại kế tiếp">💤</button>`:""}</div>`;
   const age=t.pay?t.late:t.stuck,mv=t.in&&!t.lite?`<select class="td-mv" data-tdmv="${esc(t.key)}" title="Chuyển sang mục khác (hoặc kéo thả)"><option value="">⇄</option>${[1,2,3,4].map(q=>`<option value="${q}"${t.q===q?" disabled":""}>→ ${TD_QN[q]}</option>`).join("")}<option value="0">→ Để lượt sau</option></select>`:"";
   return `<li class="click" data-tdrow="${esc(t.key)}" title="Chuột phải để xem cách tính điểm" ${t.in&&!t.lite?`draggable="true" data-tdk="${esc(t.key)}"`:""} data-tdgo="${t.si}" data-q="${esc(t.code)}"><span class="tag">${esc(t.sh.pay?"PAY":"PO")}</span><div>${t.sh.pay?`<b>${esc(t.code)}</b>`:`<a class="ol" href="#" data-code="${esc(t.code)}" title="Mở PO này trên Odoo để kiểm tra"><b>${esc(t.code)}</b></a>`}${t.sh.pay?"":` <a href="#" class="td-360" data-po360="${esc(t.code)}" title="Xem PO 360°">🔎</a> ${mrpBadge(t.code)}`} <span class="chip" style="--c:${colorFor(t.step)}">${esc(t.step)}</span>${t.moved?` <span class="chip" style="--c:#7c3aed" title="Bạn đã chuyển tay; tới lần xếp lại kế tiếp sẽ tự tính lại">✋ đã chuyển</span>`:""}<div class="sub">${esc(t.k)}${t.amt?" · "+fmtN(t.amt):""}</div><div class="sub td-why">${esc(t.rs.join(" · ")||"không có tín hiệu gấp")}${extra||""}</div></div><span class="td-score" title="Chuột phải vào việc để xem từng thành phần góp bao nhiêu điểm&#10;(Điểm = 40% gấp + 40% quan trọng + 20% dễ · Gấp ${t.u} · Quan trọng ${t.im} · Dễ ${t.ease})">${t.score}<div class="sub">${age>0&&t.wait?"chờ "+age+" ngày":""}</div>${mv}${acts}</span></li>`;
 }
@@ -4776,6 +4798,7 @@ function renderToday0(){
   m.querySelectorAll("[data-tdxong]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const t=d.tasks.find(x=>x.key===b.dataset.tdxong);if(!t)return;
     const sq=seqOf(t.sh,t.r),nx=sq[sq.indexOf(t.r.wf)+1];if(!nx||nx===WF_DONE)return;
     if(setWf(t.si,t.r,nx,"việc hôm nay")){setStatus(t.sh);updateChrome();toast(`${t.code}: ${t.step} → ${nx}`);renderToday()}});
+  m.querySelectorAll("[data-tdnote]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const t=d.tasks.find(x=>x.key===b.dataset.tdnote);if(t){const r=b.getBoundingClientRect();tdNotePop(t,r.left,r.bottom+4,true)}});
   m.querySelectorAll("[data-tdadd]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const t=d.tasks.find(x=>x.key===b.dataset.tdadd);if(t)tdAddMenu(b,t)});
   m.querySelectorAll("[data-tdwake]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const st=tdRun();delete st.ov[b.dataset.tdwake];store.set("qlcv:tdRun",st);bump();renderToday()});
   m.querySelectorAll("[data-tdsnz]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();moveTo(b.dataset.tdsnz,0)});
