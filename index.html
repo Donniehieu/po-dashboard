@@ -5017,15 +5017,15 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){const m=$("#tmenu")
 function renderTabs(){
   const t=$("#tabs");t.hidden=false;
   const on=k=>state.active===k?"on":"";
-  // Thứ tự: Tổng quan, Ưu tiên, CV theo ngày, Nhà cung cấp, Công nợ NCC, Công nợ Ms Thủy, Công nợ Hiếu, PO, Phiếu thanh toán, Bảng kê TT, (sheet khác), Lịch sử
-  const rankSheet=sh=>{const n=norm(sh.name);return sh.ext?13:/^cv theo ngày/.test(n)?3:IS_DS(sh.name)?5:/^công nợ ms thủy/.test(n)?6:/^công nợ hiếu/.test(n)?7:sh.wf?8:sh.pay?9:/^thông tin thanh toán/.test(n)?9.5:/^bảng kê tt vận chuyển/.test(n)?10:/^bảng kê tt đơn hàng/.test(n)?11:12};
-  const items=[{r:0,h:`<button data-i="overview" class="${on("overview")}">Tổng quan</button>`},{r:0.5,h:`<button data-i="today" class="${on("today")}">🎯 Việc hôm nay<span class="n">${tdCount()}</span></button>`},{r:20,h:`<button data-i="history" class="${on("history")}">🕘 Lịch sử</button>`}];
-  if(state.sheets.some(s=>s.wf))items.push({r:0.7,h:`<button data-i="po360" class="${on("po360")}">🔎 PO 360°</button>`});
-  if(state.sheets.some(s=>s.wf))items.push({r:3.5,h:`<button data-i="report" class="${on("report")}">📝 Báo cáo công việc</button>`});
-  if(state.sheets.some(s=>s.wf))items.push({r:4,h:`<button data-i="suppliers" class="${on("suppliers")}">🏭 Nhà cung cấp</button>`});
-  if(state.sheets.some(s=>s.wf)){const dn=dueTtRows().rows.length;items.push({r:4.5,h:`<button data-i="duett" class="${on("duett")}" title="PO công nợ của NCC sắp / đã đến hạn thanh toán (hạn = ngày nhập kho + số ngày công nợ của NCC)">⏰ Đến hạn TT<span class="n">${dn}</span></button>`})}
+  // Thứ tự: Tổng quan, Việc hôm nay, Đến hạn TT, CV theo ngày, PO, Phiếu thanh toán, Nhà cung cấp, Công nợ NCC, Thông tin thanh toán, PO 360°, Báo cáo công việc, Thông báo; sau đó nhóm “Khác” (Công nợ Ms Thủy/Hiếu, Bảng kê TT, Đồng hồ, Lịch sử)
+  const rankSheet=sh=>{const n=norm(sh.name);return sh.ext?13:/^cv theo ngày/.test(n)?3:IS_DS(sh.name)?5.6:/^công nợ ms thủy/.test(n)?6:/^công nợ hiếu/.test(n)?7:sh.wf?4:sh.pay?5:/^thông tin thanh toán/.test(n)?5.7:/^bảng kê tt vận chuyển/.test(n)?10:/^bảng kê tt đơn hàng/.test(n)?11:12};
+  const items=[{r:0,h:`<button data-i="overview" class="${on("overview")}">Tổng quan</button>`},{r:1,h:`<button data-i="today" class="${on("today")}">🎯 Việc hôm nay<span class="n">${tdCount()}</span></button>`},{r:20,h:`<button data-i="history" class="${on("history")}">🕘 Lịch sử</button>`}];
+  if(state.sheets.some(s=>s.wf))items.push({r:5.8,h:`<button data-i="po360" class="${on("po360")}">🔎 PO 360°</button>`});
+  if(state.sheets.some(s=>s.wf))items.push({r:5.9,h:`<button data-i="report" class="${on("report")}">📝 Báo cáo công việc</button>`});
+  if(state.sheets.some(s=>s.wf))items.push({r:5.5,h:`<button data-i="suppliers" class="${on("suppliers")}">🏭 Nhà cung cấp</button>`});
+  if(state.sheets.some(s=>s.wf)){const dn=dueTtRows().rows.length;items.push({r:2,h:`<button data-i="duett" class="${on("duett")}" title="PO công nợ của NCC sắp / đã đến hạn thanh toán (hạn = ngày nhập kho + số ngày công nợ của NCC)">⏰ Đến hạn TT<span class="n">${dn}</span></button>`})}
   items.push({r:12,h:`<button data-i="clock" class="${on("clock")}">🕐 Đồng hồ</button>`}); // gom vào “Khác”
-  {const nu=notifUnread();items.push({r:19.5,h:`<button data-i="notif" class="${on("notif")}">🔔 Thông báo<span class="n" id="notifBadge" ${nu?"":"hidden"}>${nu}</span></button>`})}
+  {const nu=notifUnread();items.push({r:5.95,h:`<button data-i="notif" class="${on("notif")}">🔔 Thông báo<span class="n" id="notifBadge" ${nu?"":"hidden"}>${nu}</span></button>`})}
   state.sheets.forEach((s,i)=>items.push({r:rankSheet(s),h:`<button data-i="${i}" class="${on(i)}">${esc(s.name)}<span class="n">${s.rows.length}</span></button>`}));
   if(!state.nsSheet&&state.sheets.length)items.push({r:13,h:`<button data-i="nsload" title="Dữ liệu từ NetSuite (file riêng Netsuite_data.xlsx, tải khi bấm lần đầu)">📊 Netsuite Data</button>`});
   // Tab hay dùng nằm trên thanh; tab ít dùng gom vào “Khác ▾” cho thanh gọn (chọn một tab trong đó thì nút “Khác” hiện tên tab đang mở)
