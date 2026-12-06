@@ -2587,7 +2587,7 @@ function analyze(raw){
   // cột
   let cols=[];
   const hasKey=hdr.some(h=>/^mã đơn hàng$/i.test(String(h||"").trim()));
-  const FORCE_RE=/^(thanh toán trước|ghi chú|trạng thái quy trình|note|ngày đổi trạng thái)$/i;
+  const FORCE_RE=/^(thanh toán trước|ghi chú po|ghi chú|trạng thái quy trình|note|ngày đổi trạng thái)$/i;
   const isDs=IS_DS(raw.name);
   const isPaySheet=/^phiếu thanh toán$/i.test(String(raw.name||"").trim());
   const hIdx=re=>hdr.findIndex(h=>re.test(String(h||"").trim()));
@@ -2663,7 +2663,7 @@ function analyze(raw){
   sh.doneColIdx=hd?hd.idx:null;
   if(/^cv theo ngày/.test(norm(sh.name))&&hd){sh.progIdx=sh.ckProg=hd.idx;if(!sh.cat.includes(hd))sh.cat.push(hd)} // Cột tiến độ mặc định = Hoàn thành
   if(wfNote){
-    sh.wf=true;sh.noteIdx=wfNote.idx;{const g=cols.find(c=>/^ghi chú$/i.test(c.name.trim()));sh.ghiIdx=g?g.idx:null}sh.payIdx=wfPay?wfPay.idx:null;
+    sh.wf=true;sh.noteIdx=wfNote.idx;{const g=cols.find(c=>/^ghi chú$/i.test(c.name.trim()));sh.ghiIdx=g?g.idx:null}{const g=cols.find(c=>/^ghi chú po$/i.test(c.name.trim()));sh.pnIdx=g?g.idx:null}sh.payIdx=wfPay?wfPay.idx:null;
     const f=re=>{const c=cols.find(c=>re.test(c.name.trim()));return c?c.idx:null};
     sh.stIdx=f(/^trạng thái quy trình$/i);sh.rcIdx=f(/^trạng thái phiếu nhập kho$/i);sh.ivIdx=f(/^trạng thái hóa đơn$/i);sh.chgIdx=f(/^ngày đổi trạng thái$/i);
     sh.progIdx=null;sh.blockIdx=null; // Cột tiến độ mặc định: (không); trạng thái hoàn thành của PO vẫn tính theo cột Note
@@ -3381,6 +3381,7 @@ function setCell(si,r,ci,val,keyOv){
   r.v[ci]=val;r._t=null;
   if(sameVal(orig,val)&&!r.isNew)state.pending.delete(k);
   else state.pending.set(k,{si,n:r.n,col:ci,val,old:orig,path:sh.path,key,isNew:!!r.isNew,via:state.via,txt:!!(sh.cols.find(c=>c.idx===ci)||{}).txtDate});
+  if(sh.pnIdx!=null&&ci===sh.noteIdx&&r.v[sh.pnIdx]!=null&&String(r.v[sh.pnIdx]).trim()!=="")setCell(si,r,sh.pnIdx,null); // đổi trạng thái PO -> xóa ghi chú PO
   if(!nccBusy)setTimeout(()=>linkAfterEdit(si,r,ci),0); // móc chung: Công nợ NCC đổi Phân loại -> tick PO; PAY đổi trạng thái -> gợi ý nâng PO (xem LINK_RULES)
   return true;
 }
@@ -4633,33 +4634,13 @@ function tdScorePop(t,x,y){
   m.querySelectorAll("[data-tdmo]").forEach(a=>a.onclick=e=>{e.preventDefault();openErp(a.dataset.tdmo)});
   setTimeout(()=>{document.addEventListener("mousedown",out,true);document.addEventListener("keydown",esc2,true)},0);
 }
-/* ---- 📝 Ghi chú theo PO: lưu kèm bước hiện tại, đổi trạng thái là ghi chú tự xóa ---- */
-const tdNoteKey=t=>String(t.code||t.key);
-function tdNoteGet(t){const N=store.get("qlcv:tdNote")||{},k=tdNoteKey(t),o=N[k];if(!o||o.del)return "";if(o.step!==t.step){N[k]={del:1,t:Date.now()};store.set("qlcv:tdNote",N);return ""}return o.text||""}
-function tdNoteSet(t,text){const N=store.get("qlcv:tdNote")||{},k=tdNoteKey(t);if(text&&text.trim())N[k]={step:t.step,text:text.trim(),t:Date.now()};else N[k]={del:1,t:Date.now()};store.set("qlcv:tdNote",N);tdNoteSync(true)}
-/* đồng bộ ghi chú giữa các máy qua GitHub (file po-notes.json cạnh file dữ liệu); mỗi PO lấy bản mới nhất, xóa = dấu xóa có thời điểm */
-const TDN_PATH=()=>ktnhDir()+"po-notes.json";
-let tdnBusy=0,tdnAgain=0,tdnLast=0;
-async function tdNoteSync(force){
-  if(!ghReady())return;
-  if(tdnBusy){if(force)tdnAgain=1;return}
-  if(!force&&Date.now()-tdnLast<60000)return;
-  tdnBusy=1;tdnLast=Date.now();
-  try{
-    const c=ghCfg(),r=await fetch(ghUrl(c,"contents/"+TDN_PATH().split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:ghHead(c),cache:"no-store"});
-    let remote={};
-    if(r.ok){const j=await r.json();remote=JSON.parse(new TextDecoder().decode(b64ToBuf(j.content)))||{}}else if(r.status!==404)throw new Error("GitHub "+r.status);
-    const local=store.get("qlcv:tdNote")||{},merged={},cut=Date.now()-7*864e5;
-    for(const k of new Set([...Object.keys(local),...Object.keys(remote)])){
-      const a=local[k],b=remote[k],w=!a?b:!b?a:((a.t||0)>=(b.t||0)?a:b);
-      if(w&&!(w.del&&(w.t||0)<cut))merged[k]=w}
-    const same=(x,y)=>JSON.stringify(Object.entries(x).sort())===JSON.stringify(Object.entries(y).sort());
-    if(!same(merged,local)){store.set("qlcv:tdNote",merged);if(state.active==="today")renderToday()}
-    if(!viewOnly()&&!same(merged,remote))await ghPutPath(TDN_PATH(),new TextEncoder().encode(JSON.stringify(merged,null,1)),"Dashboard: cập nhật ghi chú PO");
-  }catch(e){}finally{tdnBusy=0;if(tdnAgain){tdnAgain=0;tdNoteSync(true)}}
-}
+/* ---- 📝 Ghi chú theo PO: lưu vào cột “Ghi chú PO” của sheet PO (đi theo “Lưu vào Excel” lên git như mọi thay đổi khác); đổi trạng thái thì setCell tự xóa ---- */
+const tdNoteCol=t=>(!t.pay&&t.sh&&t.sh.pnIdx!=null)?t.sh.pnIdx:null;
+function tdNoteGet(t){const c=tdNoteCol(t);return c==null?"":String(t.r.v[c]??"").trim()}
+function tdNoteSet(t,text){const c=tdNoteCol(t);if(c==null)return false;const v=String(text||"").trim();return setCell(t.si,t.r,c,v||null)!==undefined&&(setStatus(t.sh),updateChrome(),true)}
 function tdNotePop(t,x,y,edit){
   document.querySelectorAll(".td-pop,.td-note").forEach(e=>e.remove());
+  if(tdNoteCol(t)==null){toast(t.pay?"Ghi chú chỉ dùng cho PO.":"Sheet PO chưa có cột “Ghi chú PO”. Hãy thêm tiêu đề cột này vào file Excel PO rồi tải lại.",true);return}
   const cur=tdNoteGet(t);
   if(!edit&&!cur){toast("PO "+t.code+" chưa có ghi chú. Bấm trái nút Ghi chú để viết.");return}
   const m=document.createElement("div");m.className="td-note";
@@ -4672,7 +4653,7 @@ function tdNotePop(t,x,y,edit){
   setTimeout(()=>document.addEventListener("mousedown",out,true),0);
   if(edit){const ta=m.querySelector("textarea");ta.focus();
     m.querySelector("[data-c]").onclick=close;
-    m.querySelector("[data-s]").onclick=()=>{tdNoteSet(t,ta.value);close();toast(ta.value.trim()?"Đã lưu ghi chú "+t.code:"Đã xóa ghi chú "+t.code);renderToday()}}
+    m.querySelector("[data-s]").onclick=()=>{tdNoteSet(t,ta.value);close();toast((ta.value.trim()?"Đã ghi ghi chú ":"Đã xóa ghi chú ")+t.code+". Bấm “Lưu vào Excel” (hoặc chờ tự lưu) để đẩy lên git.");renderToday()}}
 }
 document.addEventListener("contextmenu",e=>{
   const nb=e.target.closest&&e.target.closest("[data-tdnote]");
@@ -4731,7 +4712,6 @@ function tdLiteHtml(d){
     +`<div style="margin-top:16px">`+card("💤 Để lượt sau",Z.length,`Việc bạn tạm ẩn; tới lần xếp lại kế tiếp (${new Date(tdSlot(Date.now(),true)).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})}) tự quay về khối Đơn hàng hoặc Làm TT trả sau theo trạng thái thực tế của PO.`,Z.length?stg(Z,"z"):`<div class="sub">Không có. Bấm 💤 ở một việc để tạm ẩn.</div>`,"#7c3aed")+`</div>`;
 }
 function renderToday(){
-  tdNoteSync();
   const _v={x:scrollX,y:scrollY,h:$("#main").offsetHeight};
   const m0=$("#main");m0.style.minHeight=_v.h+"px";try{renderToday0()}finally{scrollTo(_v.x,_v.y);requestAnimationFrame(()=>{m0.style.minHeight=""});setTimeout(()=>{m0.style.minHeight=""},250)}
 }
