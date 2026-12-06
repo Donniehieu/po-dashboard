@@ -2140,7 +2140,7 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
     <button class="btn sm" id="btnPushCloud" hidden title="Đẩy file đang mở lên cloud riêng của bạn (Google Drive qua Apps Script)">☁ Đẩy lên cloud riêng</button>
   </div></div></div>
   <div class="tgrp" id="grpSync"><button type="button" class="gt" aria-expanded="false" aria-haspopup="true">Đồng bộ Odoo thủ công <i>▾</i></button><div class="gb" role="group" aria-label="Đồng bộ Odoo thủ công"><div class="gh"><b>Đồng bộ Odoo thủ công</b><button type="button" class="gx" aria-label="Đóng">✕</button></div><div class="gl2">
-    <div style="display:flex;gap:4px;flex-wrap:wrap" id="pinTabs"><button type="button" class="btn sm on" data-pt="sync">🔄 Đồng bộ</button><button type="button" class="btn sm" data-pt="enter">🔑 Nhập mã PIN</button><button type="button" class="btn sm" data-pt="change">♻ Đổi mã PIN</button></div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap" id="pinTabs"><button type="button" class="btn sm on" data-pt="sync">🔄 Đồng bộ</button><button type="button" class="btn sm" data-pt="enter">🔑 Nhập mã PIN</button><button type="button" class="btn sm" data-pt="change">♻ Đổi mã PIN</button><button type="button" class="btn sm" data-pt="views" id="ptViews">👁 Tab cho người xem</button></div>
     <div data-pp="sync" style="display:flex;flex-direction:column;gap:6px">
     <button class="btn sm" id="btnSync" hidden title="Yêu cầu GitHub chạy đồng bộ từ Odoo ngay">🔄 Đồng bộ Odoo</button>
     <button class="btn sm" id="btnRefresh" hidden>↻ Tải lại</button>
@@ -2150,6 +2150,10 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
       <input type="password" id="pinIn" placeholder="Nhập mã PIN" autocomplete="new-password" name="x-pin" style="width:100%">
       <button type="button" class="btn sm primary" id="pinGo">🔓 Mở chế độ sửa</button>
       <button type="button" class="btn sm" id="pinView" hidden>🔒 Chuyển về chế độ xem</button></div>
+    <div data-pp="views" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="vtInfo"></div>
+      <div id="vtList" style="display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto"></div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap"><button type="button" class="btn sm" id="vtAll">Chọn tất cả</button><button type="button" class="btn sm" id="vtNone">Bỏ chọn tất cả</button></div>
+      <button type="button" class="btn sm primary" id="vtSave">💾 Lưu tab cho người xem</button></div>
     <div data-pp="change" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="pinChInfo"></div>
       <input type="password" id="pinOld" placeholder="Mã PIN cũ" autocomplete="new-password" name="x-pinold" style="width:100%">
       <input type="password" id="pinNew" placeholder="Mã PIN mới (từ 4 ký tự)" autocomplete="new-password" name="x-pinnew" style="width:100%">
@@ -2227,6 +2231,30 @@ let EDIT=!LINK_VIEW&&!pinLocked()&&store.get(PIN_K.ok)===true;
 const viewOnly=()=>!EDIT;
 const PIN_FILES=/(^|\/)(pay-ktnh(-manual)?\.json|pin\.json|PIN-moi\.txt)$/; // file được ghi khi đang ở chế độ xem: dữ liệu KTNH và mã PIN
 const VIEW_MSG="Đang ở chế độ chỉ xem. Cần nhập mã PIN để sửa.";
+/* Tab người xem được thấy: người có PIN cấu hình ở panel “👁 Tab cho người xem”, lưu trong file view-tabs.json trên GitHub (cùng thư mục file dữ liệu); máy ở chế độ xem chỉ thấy các tab đó. null = thấy tất cả.
+   Khóa tab: overview, today, po360, report, duett, suppliers, notif, history, clock, nsload hoặc "s:<tên sheet viết thường>". */
+const VT_PATH=()=>ktnhDir()+"view-tabs.json";
+let VIEW_TABS=(()=>{const v=store.get("qlcv:viewtabs");return Array.isArray(v)&&v.length?v:null})();
+const tabKeyOf=a=>typeof a==="number"?(state.sheets[a]?"s:"+norm(state.sheets[a].name):""):(a==="priority"?"today":String(a));
+const tabAllowed=a=>!VIEW_TABS||EDIT||VIEW_TABS.includes(tabKeyOf(a));
+async function viewTabsLoad(){
+  if(!ghReady())return;
+  try{const c=ghCfg(),r=await fetch(ghUrl(c,"contents/"+VT_PATH().split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:ghHead(c),cache:"no-store"});
+    let v=null;if(r.ok){const j=await r.json(),o=JSON.parse(new TextDecoder().decode(b64ToBuf(j.content)));if(Array.isArray(o.tabs)&&o.tabs.length)v=o.tabs}else if(r.status!==404)return;
+    if(JSON.stringify(v)!==JSON.stringify(VIEW_TABS)){VIEW_TABS=v;store.set("qlcv:viewtabs",v);if(state.sheets.length){renderTabs();render()}}
+  }catch(e){}
+}
+function vtPanel(){ // danh sách tab để người có PIN chọn tab cho người xem
+  const L=vtAllTabs(),cur=VIEW_TABS,info=$("#vtInfo"),box=$("#vtList");if(!box)return;
+  if(info)info.textContent=EDIT?"Chọn các tab mà người chỉ xem được thấy. Người xem vẫn chỉ sửa được phần Xuất cho KTNH (nằm ở tab Phiếu thanh toán). Bạn (có PIN) luôn thấy tất cả.":"Cần nhập mã PIN (chế độ sửa) để cấu hình.";
+  box.innerHTML=L.map(([k,n])=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-vt="${esc(k)}" ${!cur||cur.includes(k)?"checked":""} ${EDIT?"":"disabled"}> ${esc(n)}</label>`).join("");
+  ["vtAll","vtNone","vtSave"].forEach(i=>{const b=$("#"+i);if(b)b.disabled=!EDIT});
+}
+function vtAllTabs(){
+  const L=[["overview","Tổng quan"],["today","Việc hôm nay"],["duett","Đến hạn TT"],["suppliers","Nhà cung cấp"],["po360","PO 360°"],["report","Báo cáo công việc"],["notif","Thông báo"],["history","Lịch sử"],["clock","Đồng hồ"],["nsload","Netsuite Data"]];
+  state.sheets.forEach(sh=>{if(!sh.ext)L.push(["s:"+norm(sh.name),sh.name])});
+  return L;
+}
 
 /* ============ Đọc .xlsx (không cần thư viện ngoài) ============ */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -3167,8 +3195,8 @@ function setMode(on,hash,init){
   if(!init){if(EDIT){store.set(PIN_K.ok,true);if(hash)store.set(PIN_K.ver,hash)}else store.set(PIN_K.ok,false)} // lúc mở trang không ghi đè trạng thái đã lưu (vd. mở bằng link ?mode=view)
   document.body.classList.toggle("viewmode",!EDIT);
   const b=$("#modeBadge");if(b){b.textContent=EDIT?"✏ Chế độ sửa":"👁 Chế độ xem";b.style.color=EDIT?"var(--ok)":"var(--mute)"}
-  const v=$("#pinView");if(v)v.hidden=!EDIT;
-  if(typeof updateChrome==="function"&&state.sheets.length){try{render();updateChrome()}catch(e){}}
+  const v=$("#pinView");if(v)v.hidden=!EDIT;const pv=$("#ptViews");if(pv)pv.style.display=EDIT?"":"none"; // chỉ người có PIN thấy phần chọn tab cho người xem
+  if(typeof updateChrome==="function"&&state.sheets.length){try{renderTabs();render();updateChrome()}catch(e){}}
 }
 function pinFail(){ // đếm lần sai; đủ PIN_MAX lần thì máy này bị khóa ở chế độ xem
   const n=(store.get(PIN_K.fails)||0)+1;store.set(PIN_K.fails,n);
@@ -3193,7 +3221,7 @@ async function pinCheckStored(){ // PIN đã đổi ở máy khác thì máy nà
   try{const d=await pinLoad();if(d&&d.h!==store.get(PIN_K.ver)){setMode(false);toast("Mã PIN đã được đổi, hãy nhập lại để sửa dữ liệu.",true)}}catch(e){}
 }
 (function(){
-  const sw=k=>{document.querySelectorAll("#pinTabs [data-pt]").forEach(b=>b.classList.toggle("on",b.dataset.pt===k));document.querySelectorAll("[data-pp]").forEach(d=>{const on=d.dataset.pp===k;d.hidden=!on;d.style.display=on?"flex":"none"});pinInfo()};
+  const sw=k=>{document.querySelectorAll("#pinTabs [data-pt]").forEach(b=>b.classList.toggle("on",b.dataset.pt===k));document.querySelectorAll("[data-pp]").forEach(d=>{const on=d.dataset.pp===k;d.hidden=!on;d.style.display=on?"flex":"none"});pinInfo();if(k==="views")vtPanel()};
   document.querySelectorAll("#pinTabs [data-pt]").forEach(b=>b.onclick=()=>sw(b.dataset.pt));
   $("#pinGo").onclick=async()=>{
     if(pinLocked())return toast("Máy này đã bị khóa ở chế độ chỉ xem.",true);
@@ -3224,7 +3252,16 @@ async function pinCheckStored(){ // PIN đã đổi ở máy khác thì máy nà
       const h=await pinWrite(np,true);if(!EDIT)setMode(true,h);else store.set(PIN_K.ver,h);
       $("#pinOld").value=$("#pinNew").value="";$("#pinRes").innerHTML=`Mã PIN mới: <b style="font-size:16px;user-select:all">${np}</b><br>Đã lưu mã mới lên git.`;toast("Mã PIN đã được cập nhật ✔ (đã lưu lên git)")}catch(e){toast(e.message,true)}
   };
-  setMode(EDIT,null,true);pinInfo();setTimeout(pinCheckStored,1500);
+  setMode(EDIT,null,true);pinInfo();setTimeout(pinCheckStored,1500);setTimeout(viewTabsLoad,1200);
+  $("#vtAll").onclick=()=>document.querySelectorAll("[data-vt]").forEach(c=>c.checked=true);
+  $("#vtNone").onclick=()=>document.querySelectorAll("[data-vt]").forEach(c=>c.checked=false);
+  $("#vtSave").onclick=async()=>{
+    if(!EDIT)return toast(VIEW_MSG,true);
+    const ks=[...document.querySelectorAll("[data-vt]")].filter(c=>c.checked).map(c=>c.dataset.vt),all=document.querySelectorAll("[data-vt]").length;
+    if(!ks.length)return toast("Chọn ít nhất một tab cho người xem.",true);
+    const v=ks.length===all?null:ks;
+    try{await ghPutPath(VT_PATH(),new TextEncoder().encode(JSON.stringify({tabs:v,t:new Date().toLocaleString("vi-VN")},null,1)),"Dashboard: cấu hình tab cho người xem");
+      VIEW_TABS=v;store.set("qlcv:viewtabs",v);toast(v?`Đã lưu: người xem thấy ${ks.length} tab.`:"Đã lưu: người xem thấy tất cả các tab.")}catch(e){toast("Không lưu được: "+e.message,true)}};
 })();
 /* Đẩy file mở từ máy lên GitHub, luôn vào thư mục GH_OTHER_DIR (không đụng data/PO-data.xlsx, data/history.json, đồng bộ Odoo) */
 $("#btnPushOther").onclick=async()=>{
@@ -5029,6 +5066,9 @@ function renderTabs(){
   state.sheets.forEach((s,i)=>items.push({r:rankSheet(s),h:`<button data-i="${i}" class="${on(i)}">${esc(s.name)}<span class="n">${s.rows.length}</span></button>`}));
   if(!state.nsSheet&&state.sheets.length)items.push({r:13,h:`<button data-i="nsload" title="Dữ liệu từ NetSuite (file riêng Netsuite_data.xlsx, tải khi bấm lần đầu)">📊 Netsuite Data</button>`});
   // Tab hay dùng nằm trên thanh; tab ít dùng gom vào “Khác ▾” cho thanh gọn (chọn một tab trong đó thì nút “Khác” hiện tên tab đang mở)
+  if(VIEW_TABS&&!EDIT){const keyOfH=h=>{const m=/data-i="([^"]+)"/.exec(h);return m?(/^\d+$/.test(m[1])?tabKeyOf(+m[1]):tabKeyOf(m[1])):""};
+    for(let k=items.length-1;k>=0;k--)if(!VIEW_TABS.includes(keyOfH(items[k].h)))items.splice(k,1);
+    if(items.length&&!tabAllowed(state.active)){const m=/data-i="([^"]+)"/.exec(items.slice().sort((a,b)=>a.r-b.r)[0].h);if(m)state.active=/^\d+$/.test(m[1])?+m[1]:m[1]}} // tab đang mở không được phép: chuyển sang tab đầu tiên được phép
   const MINOR=new Set([6,7,10,11,12,13,20]),all=items.map((x,k)=>({...x,k})).sort((a,b)=>a.r-b.r||a.k-b.k),main=all.filter(x=>!MINOR.has(x.r)),minor=all.filter(x=>MINOR.has(x.r));
   const minorOn=minor.find(x=>/class="on"/.test(x.h)),lbl=h=>h.replace(/<span class="n">[^<]*<\/span>/,"").replace(/<[^>]+>/g,"").trim();
   t.innerHTML=main.map(x=>x.h).join("")+(minor.length?`<button type="button" class="tmore ${minorOn?"on":""}" id="tMore" aria-haspopup="true">${minorOn?esc(lbl(minorOn.h)):"Khác"} ▾</button>`:"");
@@ -5077,6 +5117,7 @@ document.getElementById("navBack").onclick=()=>navGo(-1);
 document.getElementById("navFwd").onclick=()=>navGo(1);
 addEventListener("keydown",e=>{if(e.altKey&&!e.ctrlKey&&!e.shiftKey&&(e.key==="ArrowLeft"||e.key==="ArrowRight")&&!/INPUT|TEXTAREA|SELECT/.test((e.target.tagName||""))){e.preventDefault();navGo(e.key==="ArrowLeft"?-1:1)}});
 function render(){
+  if(VIEW_TABS&&!EDIT&&state.sheets.length&&!tabAllowed(state.active)){renderTabs();if(!tabAllowed(state.active))return}
   navNote();try{const sh0=state.sheets[state.active];if(sh0&&sh0.wf)tdLoadMrp()}catch(e){} // tab PO cần dữ liệu lệnh SX để tô huy hiệu
   const same=state._rt===state.active,v=same?captureView():null;
   renderMain();state._rt=state.active;if(v)restoreView(v);
