@@ -456,6 +456,7 @@ a.btn {
   flex-direction: column;
   gap: 6px;
 }
+.pinfield { -webkit-text-security: disc; text-security: disc; } /* ẩn ký tự nhưng không phải ô mật khẩu nên trình duyệt không gợi ý mật khẩu */
 #pinTabs .btn.on { background: var(--accent, #2563eb); color: #fff; }
 body.viewmode .rowdel, body.viewmode [data-t="add"], body.viewmode [data-t="deln"], body.viewmode [data-t="imp"], body.viewmode #btnSync, body.viewmode #btnExtend, body.viewmode #btnMrp, body.viewmode #btnPushOther, body.viewmode #btnPushCloud, body.viewmode #chkAuto, body.viewmode label.auto:has(#chkAuto) { display: none !important; }
 .tgrp .gl2 .btn {
@@ -2147,7 +2148,7 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
     <button class="btn sm" id="btnMrp" hidden title="Bật/tắt việc đồng bộ kế hoạch sản xuất (lệnh SX đang thiếu NVL) từ Odoo. Ghi thẳng vào scripts/config.json trên GitHub, không cần sửa code">🏭 Kế hoạch sản xuất: …</button>
     </div>
     <div data-pp="enter" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="pinEnterInfo"></div>
-      <input type="password" id="pinIn" placeholder="Nhập mã PIN" autocomplete="new-password" name="x-pin" style="width:100%">
+      <input type="text" id="pinIn" class="pinfield" placeholder="Nhập mã PIN" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinin" style="width:100%">
       <button type="button" class="btn sm primary" id="pinGo">🔓 Mở chế độ sửa</button>
       <button type="button" class="btn sm" id="pinView" hidden>🔒 Chuyển về chế độ xem</button></div>
     <div data-pp="views" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="vtInfo"></div>
@@ -2155,8 +2156,8 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
       <div style="display:flex;gap:4px;flex-wrap:wrap"><button type="button" class="btn sm" id="vtAll">Chọn tất cả</button><button type="button" class="btn sm" id="vtNone">Bỏ chọn tất cả</button></div>
       <button type="button" class="btn sm primary" id="vtSave">💾 Lưu tab cho người xem</button></div>
     <div data-pp="change" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="pinChInfo"></div>
-      <input type="password" id="pinOld" placeholder="Mã PIN cũ" autocomplete="new-password" name="x-pinold" style="width:100%">
-      <input type="password" id="pinNew" placeholder="Mã PIN mới (từ 4 ký tự)" autocomplete="new-password" name="x-pinnew" style="width:100%">
+      <input type="text" id="pinOld" class="pinfield" placeholder="Mã PIN cũ" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinold" style="width:100%">
+      <input type="text" id="pinNew" class="pinfield" placeholder="Mã PIN mới (từ 4 ký tự)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinnew" style="width:100%">
       <button type="button" class="btn sm primary" id="pinSet">💾 Đổi mã PIN</button>
       <button type="button" class="btn sm" id="pinRand" title="Tạo mã PIN ngẫu nhiên, lưu lên git và báo đã cập nhật">🎲 Tạo mã PIN ngẫu nhiên</button>
       <div id="pinRes" class="sub"></div></div>
