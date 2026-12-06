@@ -6467,9 +6467,9 @@ async function openFinRep(){
   const REM_G=[
     {id:"tp",t:"Nhắc trưởng phòng duyệt",ic:"👤",st:"Chờ phê duyệt",from:x=>x.req,days:1,xh:"Anh/chị TP ơi,",act:"nhờ anh/chị duyệt giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"},
     {id:"ktt",t:"Nhắc kế toán trưởng duyệt",ic:"✍",st:"KTT duyệt",from:x=>x.tp,days:2,xh:"Anh/chị KTT ơi,",act:"nhờ anh/chị duyệt giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"},
+    {id:"chuagui",t:"Nhắc KTNH gửi ĐNTT cho Phòng TC",ic:"📤",st:"Chờ thanh toán",tick:0,from:x=>x.ktt,days:0,xh:"",act:"Cần gửi đề nghị thanh toán cho Phòng TC các phiếu",tt:"(tổng {tong} đ, KTT duyệt lâu nhất {ngay} ngày),"},
     {id:"tc",t:"Nhắc Phòng TC thanh toán (đã nhận ĐNTT)",ic:"💵",st:"Chờ thanh toán",tick:1,from:x=>x.tk,days:3,xh:"Phòng TC ơi,",act:"nhờ bên mình thanh toán giúp em các phiếu",tt:"(tổng {tong} đ, đã nhận ĐNTT lâu nhất {ngay} ngày),"},
-    {id:"chuagui",t:"Chưa gửi ĐNTT cho Phòng TC",ic:"📤",st:"Chờ thanh toán",tick:0,from:x=>x.ktt,days:0,xh:"",act:"Cần gửi đề nghị thanh toán cho Phòng TC các phiếu",tt:"(tổng {tong} đ, KTT duyệt lâu nhất {ngay} ngày),"},
-    {id:"ktnh",t:"Nhắc KTNH xác nhận",ic:"🏦",st:"KTNH xác nhận",from:x=>x.kn,days:2,xh:"KTNH ơi,",act:"nhờ bên mình xác nhận giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"}];
+    {id:"ktnh",t:"Nhắc KTNH xác nhận đã thanh toán",ic:"🏦",st:"KTNH xác nhận",from:x=>x.kn,days:2,xh:"KTNH ơi,",act:"nhờ bên mình xác nhận giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"}];
   const remCfg=()=>{const c=store.get(REM_KEY)||{};c.end=c.end==null?"Em cảm ơn.":c.end;c.g=c.g||{};return c};
   const REM_PATH=()=>ktnhDir()+"pay-rem-config.json";
   let remSaveT=null;
