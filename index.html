@@ -2147,20 +2147,20 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
     <button class="btn sm" id="btnRefresh" hidden>↻ Tải lại</button>
     <button class="btn sm" id="btnMrp" hidden title="Bật/tắt việc đồng bộ kế hoạch sản xuất (lệnh SX đang thiếu NVL) từ Odoo. Ghi thẳng vào scripts/config.json trên GitHub, không cần sửa code">🏭 Kế hoạch sản xuất: …</button>
     </div>
-    <div data-pp="enter" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="pinEnterInfo"></div>
-      <input type="text" id="pinIn" class="pinfield" placeholder="Nhập mã PIN" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinin" style="width:100%">
+    <div data-pp="enter" hidden style="display:none;flex-direction:column;gap:6px"><form autocomplete="off" onsubmit="return false" style="display:contents"><div class="sub" id="pinEnterInfo"></div>
+      <input type="text" id="pinIn" class="pinfield" readonly onfocus="this.removeAttribute('readonly')" placeholder="Nhập mã PIN" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinin" style="width:100%">
       <button type="button" class="btn sm primary" id="pinGo">🔓 Mở chế độ sửa</button>
-      <button type="button" class="btn sm" id="pinView" hidden>🔒 Chuyển về chế độ xem</button></div>
+      <button type="button" class="btn sm" id="pinView" hidden>🔒 Chuyển về chế độ xem</button></form></div>
     <div data-pp="views" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="vtInfo"></div>
       <div id="vtList" style="display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto"></div>
       <div style="display:flex;gap:4px;flex-wrap:wrap"><button type="button" class="btn sm" id="vtAll">Chọn tất cả</button><button type="button" class="btn sm" id="vtNone">Bỏ chọn tất cả</button></div>
       <button type="button" class="btn sm primary" id="vtSave">💾 Lưu tab cho người xem</button></div>
-    <div data-pp="change" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="pinChInfo"></div>
-      <input type="text" id="pinOld" class="pinfield" placeholder="Mã PIN cũ" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinold" style="width:100%">
-      <input type="text" id="pinNew" class="pinfield" placeholder="Mã PIN mới (từ 4 ký tự)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinnew" style="width:100%">
+    <div data-pp="change" hidden style="display:none;flex-direction:column;gap:6px"><form autocomplete="off" onsubmit="return false" style="display:contents"><div class="sub" id="pinChInfo"></div>
+      <input type="text" id="pinOld" class="pinfield" readonly onfocus="this.removeAttribute('readonly')" placeholder="Mã PIN cũ" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinold" style="width:100%">
+      <input type="text" id="pinNew" class="pinfield" readonly onfocus="this.removeAttribute('readonly')" placeholder="Mã PIN mới (từ 4 ký tự)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinnew" style="width:100%">
       <button type="button" class="btn sm primary" id="pinSet">💾 Đổi mã PIN</button>
       <button type="button" class="btn sm" id="pinRand" title="Tạo mã PIN ngẫu nhiên, lưu lên git và báo đã cập nhật">🎲 Tạo mã PIN ngẫu nhiên</button>
-      <div id="pinRes" class="sub"></div></div>
+      <div id="pinRes" class="sub"></div></form></div>
   </div></div></div>
   <div class="tgrp" id="grpAuto"><button type="button" class="gt" aria-expanded="false" aria-haspopup="true">Auto nhập liệu <i>▾</i></button><div class="gb" role="group" aria-label="Auto nhập liệu"><div class="gh"><b>Auto nhập liệu</b><button type="button" class="gx" aria-label="Đóng">✕</button></div><div class="gl2">
     <button class="btn sm" id="btnImport" hidden title="Gộp file Excel xuất từ Odoo vào dữ liệu nguồn">⬆ Nhập file Odoo</button>
@@ -6861,7 +6861,7 @@ $("#fileRemindLog").onchange=async e=>{const f=e.target.files[0];e.target.value=
   gs.forEach(g=>{
     g.querySelector(".gt").onclick=e=>{e.stopPropagation();const on=!g.classList.contains("open");gs.forEach(x=>setOpen(x,false));setOpen(g,on)};
     g.querySelector(".gx").onclick=e=>{e.stopPropagation();setOpen(g,false)};
-    g.querySelector(".gb").addEventListener("click",e=>{if(e.target.closest("button.btn"))setTimeout(()=>setOpen(g,false),120)}); // chọn xong chức năng thì tự thu lại
+    g.querySelector(".gb").addEventListener("click",e=>{const b=e.target.closest("button.btn");if(!b)return;if(b.closest("#pinTabs")||b.closest("[data-pp]:not([data-pp=sync])"))return;setTimeout(()=>setOpen(g,false),120)}); // chọn xong chức năng thì tự thu lại
   });
   document.addEventListener("click",e=>{if(!e.target.closest(".tgrp"))gs.forEach(x=>setOpen(x,false))});
   document.addEventListener("keydown",e=>{if(e.key==="Escape")gs.forEach(x=>setOpen(x,false))});
