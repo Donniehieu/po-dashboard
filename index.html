@@ -4635,8 +4635,29 @@ function tdScorePop(t,x,y){
 }
 /* ---- 📝 Ghi chú theo PO: lưu kèm bước hiện tại, đổi trạng thái là ghi chú tự xóa ---- */
 const tdNoteKey=t=>String(t.code||t.key);
-function tdNoteGet(t){const N=store.get("qlcv:tdNote")||{},k=tdNoteKey(t),o=N[k];if(!o)return "";if(o.step!==t.step){delete N[k];store.set("qlcv:tdNote",N);return ""}return o.text||""}
-function tdNoteSet(t,text){const N=store.get("qlcv:tdNote")||{},k=tdNoteKey(t);if(text&&text.trim())N[k]={step:t.step,text:text.trim()};else delete N[k];store.set("qlcv:tdNote",N)}
+function tdNoteGet(t){const N=store.get("qlcv:tdNote")||{},k=tdNoteKey(t),o=N[k];if(!o||o.del)return "";if(o.step!==t.step){N[k]={del:1,t:Date.now()};store.set("qlcv:tdNote",N);return ""}return o.text||""}
+function tdNoteSet(t,text){const N=store.get("qlcv:tdNote")||{},k=tdNoteKey(t);if(text&&text.trim())N[k]={step:t.step,text:text.trim(),t:Date.now()};else N[k]={del:1,t:Date.now()};store.set("qlcv:tdNote",N);tdNoteSync(true)}
+/* đồng bộ ghi chú giữa các máy qua GitHub (file po-notes.json cạnh file dữ liệu); mỗi PO lấy bản mới nhất, xóa = dấu xóa có thời điểm */
+const TDN_PATH=()=>ktnhDir()+"po-notes.json";
+let tdnBusy=0,tdnAgain=0,tdnLast=0;
+async function tdNoteSync(force){
+  if(!ghReady())return;
+  if(tdnBusy){if(force)tdnAgain=1;return}
+  if(!force&&Date.now()-tdnLast<60000)return;
+  tdnBusy=1;tdnLast=Date.now();
+  try{
+    const c=ghCfg(),r=await fetch(ghUrl(c,"contents/"+TDN_PATH().split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:ghHead(c),cache:"no-store"});
+    let remote={};
+    if(r.ok){const j=await r.json();remote=JSON.parse(new TextDecoder().decode(b64ToBuf(j.content)))||{}}else if(r.status!==404)throw new Error("GitHub "+r.status);
+    const local=store.get("qlcv:tdNote")||{},merged={},cut=Date.now()-7*864e5;
+    for(const k of new Set([...Object.keys(local),...Object.keys(remote)])){
+      const a=local[k],b=remote[k],w=!a?b:!b?a:((a.t||0)>=(b.t||0)?a:b);
+      if(w&&!(w.del&&(w.t||0)<cut))merged[k]=w}
+    const same=(x,y)=>JSON.stringify(Object.entries(x).sort())===JSON.stringify(Object.entries(y).sort());
+    if(!same(merged,local)){store.set("qlcv:tdNote",merged);if(state.active==="today")renderToday()}
+    if(!viewOnly()&&!same(merged,remote))await ghPutPath(TDN_PATH(),new TextEncoder().encode(JSON.stringify(merged,null,1)),"Dashboard: cập nhật ghi chú PO");
+  }catch(e){}finally{tdnBusy=0;if(tdnAgain){tdnAgain=0;tdNoteSync(true)}}
+}
 function tdNotePop(t,x,y,edit){
   document.querySelectorAll(".td-pop,.td-note").forEach(e=>e.remove());
   const cur=tdNoteGet(t);
@@ -4710,6 +4731,7 @@ function tdLiteHtml(d){
     +`<div style="margin-top:16px">`+card("💤 Để lượt sau",Z.length,`Việc bạn tạm ẩn; tới lần xếp lại kế tiếp (${new Date(tdSlot(Date.now(),true)).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})}) tự quay về khối Đơn hàng hoặc Làm TT trả sau theo trạng thái thực tế của PO.`,Z.length?stg(Z,"z"):`<div class="sub">Không có. Bấm 💤 ở một việc để tạm ẩn.</div>`,"#7c3aed")+`</div>`;
 }
 function renderToday(){
+  tdNoteSync();
   const _v={x:scrollX,y:scrollY,h:$("#main").offsetHeight};
   const m0=$("#main");m0.style.minHeight=_v.h+"px";try{renderToday0()}finally{scrollTo(_v.x,_v.y);requestAnimationFrame(()=>{m0.style.minHeight=""});setTimeout(()=>{m0.style.minHeight=""},250)}
 }
