@@ -1691,6 +1691,7 @@ table.suptb th:nth-child(8), table.suptb td:nth-child(8) { text-align: right !im
 #tbl table tr.ckgrp td { text-align: left; } /* tiêu đề nhóm (Đang thực hiện / Hoàn thành / loại việc) căn trái */
 #tbl table th.al-l, #tbl table td.al-l { text-align: left; }
 #tbl table th.al-r, #tbl table td.al-r { text-align: right; }
+#tbl table th.hc { text-align: center; vertical-align: middle; } /* tiêu đề cột Công ty / NCC / Diễn giải (tab Phiếu thanh toán): giữa + middle, nội dung ô vẫn căn trái */
 #tbl table td.txt { text-align: center; }
 #tbl table td.al-l.txt { text-align: left; }
 /* Bảng Xuất cho KTNH & Báo cáo Phòng TC: căn giữa (ngang + dọc), kẻ mờ giữa các cột */
@@ -2525,6 +2526,8 @@ const VIEWS=[
    order:[/^mã đơn hàng$/i,/^nhà cung cấp$/i,/^ngày nhận hàng dự kiến$/i,/^ngày nhập kho$/i,/^người mua$/i,/^nguồn$/i,/^tổng$/i,/^trạng thái quy trình$/i,/^trạng thái phiếu nhập kho$/i,/^trạng thái hóa đơn$/i,/^note$/i,/^ngày đổi trạng thái$/i,/^thanh toán trước$/i,/^ghi chú$/i]},
   {is:sh=>IS_DS(sh.name),
    order:[/^stt$/i,/^tên ncc$/i,/^(phân loại|note)$/i,/^phát sinh công nợ$/i,/^nhóm ncc$/i,/^trạng thái$/i,/^ngày điều chỉnh$/i,/^số ngày công nợ$/i,/^(ghi chú|ngày check)$/i]},
+  {is:sh=>/^thông tin thanh toán$/i.test(String(sh.name||"").trim()),
+   rename:[[/^note$/i,"Thông tin phân loại"]]},
   {is:sh=>sh.pay,
    rename:[[/^số pay$/i,"Số chứng từ"],[/^số ngày làm việc trễ$/i,"Số ngày quá hạn"],[/^nhắc kt thanh toán$/i,"Theo dõi tiến độ"]],
    hide:[/^số chứng từ hiện tại$/i],
@@ -2629,11 +2632,13 @@ function analyze(raw){
   sh.checklist=(!sh.cat.length&&!sh.dates.length)||/^cv theo ngày/.test(norm(sh.name)); // tab CV theo ngày luôn là danh sách việc, dù cột Tham chiếu có ít giá trị nên bị nhận nhầm là cột phân loại
   const hd=cols.find(c=>/hoàn thành/i.test(c.name));
   sh.doneColIdx=hd?hd.idx:null;
+  if(/^cv theo ngày/.test(norm(sh.name))&&hd){sh.progIdx=sh.ckProg=hd.idx;if(!sh.cat.includes(hd))sh.cat.push(hd)} // Cột tiến độ mặc định = Hoàn thành
   if(wfNote){
     sh.wf=true;sh.noteIdx=wfNote.idx;{const g=cols.find(c=>/^ghi chú$/i.test(c.name.trim()));sh.ghiIdx=g?g.idx:null}sh.payIdx=wfPay?wfPay.idx:null;
     const f=re=>{const c=cols.find(c=>re.test(c.name.trim()));return c?c.idx:null};
     sh.stIdx=f(/^trạng thái quy trình$/i);sh.rcIdx=f(/^trạng thái phiếu nhập kho$/i);sh.ivIdx=f(/^trạng thái hóa đơn$/i);sh.chgIdx=f(/^ngày đổi trạng thái$/i);
-    sh.progIdx=sh.noteIdx;sh.blockIdx=null;
+    sh.progIdx=null;sh.blockIdx=null; // Cột tiến độ mặc định: (không); trạng thái hoàn thành của PO vẫn tính theo cột Note
+    const dd=cols.find(c=>/^ngày nhận hàng dự kiến$/i.test(c.name.trim())&&c.type==="date");if(dd){sh.dueIdx=dd.idx;if(!sh.dates.includes(dd))sh.dates.push(dd)}
   }
   if(isBank){ // tab Thông tin thanh toán: bảng tra cứu, không có hạn/tiến độ; cột “Đã kiểm tra” là ô tick người dùng chọn
     const f=re=>{const c=cols.find(c=>re.test(c.name.trim()));return c?c.idx:null};
@@ -2646,6 +2651,8 @@ function analyze(raw){
     sh.dueIdx=f(/^hạn thanh toán$/i);sh.sub=f(/^nhà cung cấp$/i);sh.title=f(/^số pay$/i)??sh.title;sh.payPoIdx=f(/^po liên quan$/i);sh.payCurIdx=f(/^số chứng từ hiện tại$/i);sh.payCoIdx=f(/^công ty$/i);sh.payOdooIdx=f(/^trạng thái odoo$/i);sh.ghiIdx=f(/^ghi chú$/i);sh.progIdx=null;sh.blockIdx=sh.payStIdx;
     const m=cols.find(c=>/^số tiền$/i.test(c.name.trim()));if(m)sh.money=m;
     sh.checklist=false;
+    const sc=cols.find(c=>c.idx===sh.payStIdx);if(sc){sc.type="cat";sc.distinct=Math.max(sc.distinct,2);if(!sh.cat.includes(sc))sh.cat.push(sc);sh.progIdx=sc.idx} // Cột tiến độ mặc định = Trạng thái thanh toán
+    const dc=cols.find(c=>c.idx===sh.dueIdx);if(dc&&dc.type==="date"&&!sh.dates.includes(dc))sh.dates.push(dc); // Cột hạn mặc định = Hạn thanh toán
   }
   applyColView(sh,cols);
   sh.ui={filters:{},cf:{},special:null,queue:null,range:null,search:"",sort:null,shown:100,metric:"count"};
@@ -2696,9 +2703,10 @@ function setStatus(sh){
       if(!r.done&&d0 instanceof Date&&!wfReceived(sh,r)){const d=sod(d0);if(d<TODAY)r.st="overdue";else if(d-TODAY<=3*DAY)r.st="soon"} // hàng đã về thì hạn nhận hàng hết ý nghĩa: không tính trễ/sắp đến hạn, chỉ cảnh báo khi đứng yên lâu ở một bước
       r._t=null;continue;
     }
-    if(sh.progIdx!=null){r.done=isDoneVal(r.v[sh.progIdx])}
+    const pg=sh.progIdx!=null&&sh.progIdx!==sh.ckProg; // CV theo ngày: cột tiến độ mặc định chỉ để hiển thị (tính hoàn thành bằng tick), không tính trễ hạn
+    if(pg){r.done=isDoneVal(r.v[sh.progIdx])}
     const due=sh.dueIdx!=null?r.v[sh.dueIdx]:null;
-    if(sh.progIdx!=null&&due instanceof Date&&!r.done){
+    if(pg&&due instanceof Date&&!r.done){
       const d=sod(due);
       if(d<TODAY)r.st="overdue";else if(d-TODAY<=3*DAY)r.st="soon";
     }
@@ -4318,7 +4326,7 @@ function goSheet(si,patch){const sh=state.sheets[si];sh.ui.noteGrp=null;sh.ui.fi
 function tdInsights(){
   const it=collectItems();let html="";
   {const qs=[];state.sheets.forEach((sh,si)=>{if(sh.ext)return;for(const q of queuesFor(sh)){const n=queueCount(sh,q);if(n)qs.push({si,sh,q,n})}});
-   const STEPQ=new Set(["quote","approve","sendncc","recv","invoice","prett","unc","debt","sugdone"]); // hàng việc gắn với một bước quy trình (cột Note)
+   const STEPQ=new Set(["quote","sendappr","approve","sendncc","recv","invoice","prett","unc","debtkt","debt","sugdone"]); // hàng việc gắn với một bước quy trình (cột Note)
    const btn=x=>`<button class="qb ${x.q.tone||""}" data-qgo="${x.si}|${x.q.k}" title="${esc(x.sh.name+": "+x.q.h)}">${esc(x.q.l)} <span class="sub">· ${esc(x.sh.name)}</span> <b>${x.n}</b></button>`;
    const L=qs.filter(x=>x.sh.wf&&STEPQ.has(x.q.k)),R=qs.filter(x=>!(x.sh.wf&&STEPQ.has(x.q.k)));
    if(qs.length)html+=`<div class="td-2c" style="margin-top:0;margin-bottom:12px"><div class="card"><div class="lvl">⛓ Hàng việc theo workflow <span class="tag">${L.length}</span></div><div class="sub" style="margin-bottom:8px">Theo bước quy trình ở cột Note của tab PO.</div><div class="qbar">${L.map(btn).join("")||`<span class="sub">Không có.</span>`}</div></div><div class="card"><div class="lvl">🧩 Ngoài quy trình <span class="tag">${R.length}</span></div><div class="sub" style="margin-bottom:8px">Trạng thái không thuộc các bước quy trình: quá hạn/sắp đến hạn, Note lệch Odoo, phiếu thanh toán, công nợ NCC, thông tin thanh toán.</div><div class="qbar">${R.map(btn).join("")||`<span class="sub">Không có.</span>`}</div></div></div>`}
@@ -5079,7 +5087,7 @@ function sheetStats(sh){
   const o={rows:sh.rows.length};
   if(sh.checklist){const d=sh.rows.filter(r=>ckDone(sh,r)).length;o.done=d;o.pct=sh.rows.length?d/sh.rows.length:0;
     if(/^cv theo ngày/.test(norm(sh.name)))o.cats=["buy","print","huong"].map(k=>{const a=sh.rows.filter(r=>ckCat(sh,r)===k),dn=a.filter(r=>ckDone(sh,r)).length;return{label:CK_CATS.find(c=>c[0]===k)[1],done:dn,total:a.length,pct:a.length?dn/a.length:0}})} // tiến độ hoàn thành theo đầu mục: Mua hàng / In đề nghị TT / Nhắc chị Hương
-  else if(sh.progIdx!=null){const d=sh.rows.filter(r=>r.done).length;o.done=d;o.pct=sh.rows.length?d/sh.rows.length:0}
+  else if(sh.progIdx!=null||sh.wf){const d=sh.rows.filter(r=>r.done).length;o.done=d;o.pct=sh.rows.length?d/sh.rows.length:0}
   else if(sh.bank&&sh.chkIdx!=null){const d=sh.rows.filter(r=>String(r.v[sh.chkIdx]??"").trim()!=="").length;o.done=d;o.pct=sh.rows.length?d/sh.rows.length:0;o.lbl="Đã kiểm tra"} // Thông tin thanh toán: đã kiểm tra / tổng
   o.overdue=sh.rows.filter(r=>r.st==="overdue").length;
   o.soon=sh.rows.filter(r=>r.st==="soon").length;
@@ -5430,14 +5438,16 @@ const filled=(sh,r,i)=>i!=null&&String(r.v[i]??"").trim()!=="";
 const QUEUES={
   po:[
     {k:"quote",l:"Chờ báo giá",h:"PO đang ở bước Chờ báo giá",t:inWf("Chờ báo giá")},
-    {k:"approve",l:"Chờ gửi / duyệt PO",h:"PO ở bước Chờ gửi duyệt PO hoặc Chờ duyệt PO",t:inWf("Chờ gửi duyệt PO","Chờ duyệt PO")},
+    {k:"sendappr",l:"Chờ gửi duyệt PO",h:"PO đang ở bước Chờ gửi duyệt PO",t:inWf("Chờ gửi duyệt PO")},
+    {k:"approve",l:"Chờ duyệt PO",h:"PO đang ở bước Chờ duyệt PO",t:inWf("Chờ duyệt PO")},
     {k:"sendncc",l:"Chờ gửi NCC",h:"Đơn đã xác nhận trên Odoo nhưng chưa gửi NCC",t:inWf("Chờ gửi NCC")},
     {k:"recv",l:"Chờ nhận hàng",h:"Đã gửi NCC hoặc đang chờ nhận hàng",t:inWf("Đã gửi NCC","Chờ nhận hàng")},
     {k:"recvlate",l:"Nhận hàng trễ",h:"Đã gửi NCC / Chờ nhận hàng và đã quá ngày nhận hàng dự kiến",tone:"bad",t:(sh,r)=>inWf("Đã gửi NCC","Chờ nhận hàng")(sh,r)&&r.st==="overdue"},
     {k:"invoice",l:"Cần lập hóa đơn",h:"Đã nhận hàng, cần lập hóa đơn",t:inWf("Cần lập hóa đơn")},
     {k:"prett",l:"TT trước: chờ làm TT",h:"Đơn thanh toán trước đang chờ làm thanh toán (in Đề nghị thanh toán)",t:(sh,r)=>inWf("Chờ làm TT")(sh,r)&&isPre(sh,r)},
     {k:"unc",l:"Chờ gửi UNC",h:"Đã gửi duyệt hoặc đã có BNK, cần gửi UNC cho NCC",t:inWf("Chờ gửi UNC")},
-    {k:"debt",l:"Công nợ chờ KT / TT",h:"Đơn công nợ chờ KT xác nhận hoặc chờ làm thanh toán",t:(sh,r)=>!r.done&&(r.wf==="Chờ KT xác nhận công nợ"||(r.wf==="Chờ làm TT"&&!isPre(sh,r)))},
+    {k:"debtkt",l:"Công nợ chờ KT xác nhận",h:"Đơn công nợ đang ở bước Chờ KT xác nhận công nợ",t:(sh,r)=>!r.done&&r.wf==="Chờ KT xác nhận công nợ"},
+    {k:"debt",l:"Công nợ chờ KT TT",h:"Đơn công nợ chờ làm thanh toán (Chờ làm TT)",t:(sh,r)=>!r.done&&r.wf==="Chờ làm TT"&&!isPre(sh,r)},
     {k:"sugdone",l:"Gợi ý Hoàn thành",h:"Đơn thanh toán trước đã nhận hết hàng, xuất hóa đơn và đang ở Chờ KT xác nhận công nợ — chờ bạn xác nhận hoàn thành",tone:"ok",t:(sh,r)=>sugDone(sh,r)},
     {k:"mismatch",l:"Note lệch Odoo",h:"Note thấp hơn mốc Odoo (sẽ được nâng khi đồng bộ) hoặc là ghi chú tự do ngoài luồng chuẩn",t:(sh,r)=>!r.done&&(!!r.raised||seqOf(sh,r).indexOf(r.wf)<0)},
     {k:"overdue",l:"Quá hạn (bước khác)",h:"Quá ngày nhận hàng dự kiến, chưa hoàn thành, KHÔNG ở bước Đã gửi NCC / Chờ nhận hàng (các đơn đó đã tính ở “Nhận hàng trễ”)",tone:"bad",t:(sh,r)=>r.st==="overdue"&&!inWf("Đã gửi NCC","Chờ nhận hàng")(sh,r)},
@@ -5460,6 +5470,7 @@ const QUEUES={
     {k:"unclass",l:"Chưa phân loại",h:"NCC chưa chọn Phân loại (Đơn hàng / Công nợ) nên chưa tick được “Thanh toán trước”",tone:"warn",t:(sh,r)=>{const c=colBy(sh,/^phân loại$/i);return c!=null&&filled(sh,r,sh.title)&&!filled(sh,r,c)}}
   ],
   bank:[
+    {k:"odoo",l:"Tự lấy từ Odoo",h:"NCC có thông tin thanh toán được script tự lấy từ Odoo (Note bắt đầu bằng “Đã lấy từ Odoo”)",tone:"ok",t:(sh,r)=>sh.bankNoteIdx!=null&&/^đã lấy từ odoo/i.test(String(r.v[sh.bankNoteIdx]??"").trim())},
     {k:"unchecked",l:"Chưa kiểm tra thông tin",h:"Dòng chưa tick “Đã kiểm tra thông tin”",t:(sh,r)=>filled(sh,r,sh.title)&&sh.chkIdx!=null&&!filled(sh,r,sh.chkIdx)},
     {k:"manual",l:"Odoo chưa có — nhập tay",h:"Odoo chưa có ngân hàng / số tài khoản, cần nhập tay",tone:"warn",t:(sh,r)=>sh.bankNoteIdx!=null&&/^odoo chưa có/i.test(String(r.v[sh.bankNoteIdx]??"").trim())}
   ]
@@ -5505,9 +5516,9 @@ function renderSheet(sh){
   $("#main").innerHTML=`
     <div class="toolbar">
       <input type="search" id="q" placeholder="Tìm kiếm trong sheet…" value="${esc(u.search)}"><button class="btn sm" id="btnClearAll" title="Bỏ toàn bộ bộ lọc, ô tìm kiếm và nhóm đang chọn">✕ Bỏ lọc dữ liệu</button>
-      ${sh.cat.length?`<label class="sub">Cột tiến độ <select id="selProg"><option value="">(không)</option>${catOpts}</select></label>`:""}
+      ${sh.cat.length&&!sh.bank?`<label class="sub">Cột tiến độ <select id="selProg"><option value="">(không)</option>${catOpts}</select></label>`:""}
       ${sh.dates.length?`<label class="sub">Cột hạn <select id="selDue"><option value="">(không)</option>${dateOpts}</select></label>`:""}
-      ${sh.money?`<span class="seg" id="seg"><button data-m="count" class="${u.metric==="count"?"on":""}">Đếm dòng</button><button data-m="sum" class="${u.metric==="sum"?"on":""}">Theo ${esc(colLabel(sh.money))}</button></span>`:""}
+      ${sh.money&&!sh.pay?`<span class="seg" id="seg"><button data-m="count" class="${u.metric==="count"?"on":""}">Đếm dòng</button><button data-m="sum" class="${u.metric==="sum"?"on":""}">Theo ${esc(colLabel(sh.money))}</button></span>`:""}
       <span class="grow"></span>
     </div>
     ${IS_DS(sh.name)?`<div id="nccDebt">${nccDebtHtml(sh)}</div>`:""}
@@ -5549,7 +5560,7 @@ function timeline(sh,fr){
   const start=key(min),end=key(max);
   const b=[];for(let t=start;t<=end;t+=step){b.push({t,from:new Date(t),done:0,open:0})}
   const idx=new Map(b.map((x,i)=>[x.t,i]));
-  for(const r of fr){const d=r.v[di];if(!(d instanceof Date))continue;const x=b[idx.get(key(d))];if(!x)continue;(sh.progIdx!=null&&r.done)?x.done++:x.open++}
+  for(const r of fr){const d=r.v[di];if(!(d instanceof Date))continue;const x=b[idx.get(key(d))];if(!x)continue;((sh.progIdx!=null||sh.wf)&&r.done)?x.done++:x.open++}
   const mx=Math.max(1,...b.map(x=>x.done+x.open));
   const bw=byWeek?44:Math.max(22,Math.min(40,900/b.length)),H=150,pad=22,W=b.length*bw+20;
   let svg=`<svg width="${W}" height="${H+pad+10}" viewBox="0 0 ${W} ${H+pad+10}" role="img" aria-label="Số dòng theo ${byWeek?"tuần":"ngày"} của cột ${esc(sh.cols.find(c=>c.idx===di).name)}">`;
@@ -5663,9 +5674,9 @@ function renderDyn(sh,keep,anchor){
   if(sh.checklist){
     const d=fr.filter(r=>ckDone(sh,r)).length;
     html+=kpi("Hoàn thành",`${d}/${fr.length}`,"",(d===fr.length&&fr.length?"ok":"")+" mini");
-  }else if(sh.progIdx!=null){
+  }else if(sh.progIdx!=null||sh.wf){
     const d=fr.filter(r=>r.done).length;
-    html+=kpi("Hoàn thành",fr.length?(d/fr.length*100).toFixed(0)+"%":"–",`${d}/${fr.length} · theo cột “${esc(sh.cols.find(c=>c.idx===sh.progIdx).name)}”`,"ok");
+    html+=kpi("Hoàn thành",fr.length?(d/fr.length*100).toFixed(0)+"%":"–",`${d}/${fr.length} · theo cột “${esc(sh.cols.find(c=>c.idx===(sh.progIdx??sh.noteIdx)).name)}”`,"ok");
     if(sh.dueIdx!=null){
       const od=rowsFor(sh,"special").filter(r=>r.st==="overdue").length,sn=rowsFor(sh,"special").filter(r=>r.st==="soon").length;
       html+=kpi("Quá hạn",fmtN(od),"bấm để lọc",od?"bad":"ok","overdue");
@@ -5678,13 +5689,14 @@ function renderDyn(sh,keep,anchor){
   if(chCol)html+=`<div class="chtog"><button class="btn sm" data-chtog>${chOpen?"▾ Thu gọn biểu đồ":"▸ Mở biểu đồ"}</button></div>`;
   if(chOpen){html+=`<div class="grid panels">`;
   if(sh.progIdx!=null){
-    const f2=rowsFor(sh,sh.progIdx),cvd=sh.checklist&&/^cv theo ngày/.test(norm(sh.name));const d=f2.filter(r=>cvd?ckDone(sh,r):sh.wf?r.done:isDoneVal(r.v[sh.progIdx])).length;
+    const f2=rowsFor(sh,sh.progIdx),cvd=sh.checklist&&/^cv theo ngày/.test(norm(sh.name));const d=f2.filter(r=>cvd?ckDone(sh,r):(sh.wf||sh.pay)?r.done:isDoneVal(r.v[sh.progIdx])).length;
     const pc=sh.cols.find(c=>c.idx===sh.progIdx);
-    html+=`<div class="card"><h3>${esc(pc.name)} <small>tiến độ chính${cvd?" · theo đầu mục":""}</small></h3><div class="donutwrap">${donut(d,f2.length,"var(--ok)")}${cvd?ckCatBars(sh,f2):barsHtml(sh,sh.progIdx,f2,u.metric)}</div></div>`;
+    html+=`<div class="card"><h3>${esc(colLabel(pc))} <small>tiến độ chính${cvd?" · theo đầu mục":""}</small></h3><div class="donutwrap">${donut(d,f2.length,"var(--ok)")}${cvd?ckCatBars(sh,f2):barsHtml(sh,sh.progIdx,f2,u.metric)}</div></div>`;
   }
   for(const c of sh.cat){if(c.idx===sh.progIdx)continue;if(sh.ext&&/thuế/i.test(c.name))continue; // Netsuite: không vẽ biểu đồ thuế suất
    
-    html+=`<div class="card"><h3>${esc(c.name)}</h3>${barsHtml(sh,c.idx,rowsFor(sh,c.idx),u.metric)}</div>`}
+    if(sh.bank){const cl=!!(u.cardc&&u.cardc[c.idx]);html+=`<div class="card"><h3 data-cardtog="${c.idx}" style="cursor:pointer;user-select:none" title="Bấm để đóng / mở nhóm">${cl?"▸":"▾"} ${esc(colLabel(c))}</h3>${cl?"":barsHtml(sh,c.idx,rowsFor(sh,c.idx),u.metric)}</div>`;continue} // Thông tin thanh toán: thẻ nhóm đóng / mở được
+    html+=`<div class="card"><h3>${esc(colLabel(c))}</h3>${barsHtml(sh,c.idx,rowsFor(sh,c.idx),u.metric)}</div>`}
   if(sh.pay&&sh.ghiIdx!=null)html+=payNoteCard(sh,rowsFor(sh,"noteGrp"));
   if(sh.dueIdx!=null)html+=timeline(sh,rowsFor(sh,"range")).replace('class="card"','class="card" style="grid-column:1/-1"');
   html+=`</div>`}
@@ -5692,6 +5704,7 @@ function renderDyn(sh,keep,anchor){
   morphInto(dyn,html); // chỉ cập nhật phần thay đổi
   // sự kiện
   dyn.querySelectorAll(".bar").forEach(b=>b.onclick=()=>{const c=b.dataset.c,v=b.dataset.v;if(u.filters[c]===v)delete u.filters[c];else u.filters[c]=v;u.shown=100;renderDyn(sh)});
+  dyn.querySelectorAll("[data-cardtog]").forEach(h=>h.onclick=()=>{u.cardc=u.cardc||{};const k=h.dataset.cardtog;u.cardc[k]=!u.cardc[k];renderDyn(sh)});
   dyn.querySelectorAll("[data-chtog]").forEach(b=>b.onclick=()=>{store.set("qlcv:charts:"+sh.name,chOpen?0:1);renderDyn(sh)});
   dyn.querySelectorAll("[data-ng]").forEach(b=>b.onclick=()=>{const v=b.dataset.ng;u.noteGrp=u.noteGrp===v?null:v;u.shown=100;renderDyn(sh)});
   dyn.querySelectorAll(".tb").forEach(g=>g.onclick=()=>{const f=new Date(+g.dataset.from),t=new Date(+g.dataset.to);
@@ -5747,16 +5760,16 @@ function renderTable(sh,fr){
     <span style="display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%">${sugRows.map(r=>`<a class="chip ol" href="#" data-code="${esc(r.v[sh.title])}" style="--c:var(--ok)" title="Mở PO này trên Odoo để kiểm tra trước khi duyệt hoàn thành">${esc(r.v[sh.title])}</a>`).join("")}</span>
     <span class="grow"></span><button class="btn sm" data-sugall>Duyệt hoàn thành tất cả (${sugN})</button></div>`:"";
   let h=hint+sugBar+bulkBar(sh)+`<h2 class="sec">Chi tiết (${fmtN(rows.length)} dòng) <small class="sub" style="font-weight:500">· ${matchMedia("(pointer:coarse)").matches?"chạm":"bấm đúp"} vào ô để sửa · bấm ▾ ở tiêu đề để lọc · kéo mép phải tiêu đề để chỉnh độ rộng cột</small></h2>
-    <div class="tblbar">${sh.ext?"":`<button class="btn" data-t="add">＋ Thêm dòng</button><button class="btn" data-t="deln" ${selSet.size?"":"disabled"}>🗑 Xóa dòng đã chọn${selSet.size?" ("+selSet.size+")":""}</button>`}${sh.ext?`<button class="btn" data-t="nsref" title="Dữ liệu Netsuite được lưu sẵn trên máy này, không tự tải lại. Bấm để lấy bản mới nhất từ GitHub (khi máy khác đã cập nhật). Nguồn hiện tại: ${esc(sh.extMeta.src||"")}${sh.extMeta.ts?", lưu lúc "+new Date(sh.extMeta.ts).toLocaleString("vi-VN"):""}">↻ Làm mới từ GitHub</button>`:""}${sh.ext?`<button class="btn" data-t="nsprune" title="Cùng một Hàng hóa thì chỉ giữ dữ liệu của N đơn hàng gần nhất (mặc định 2), xóa phần còn lại. Có xem trước số dòng và hỏi xác nhận.">🧹 Dọn: giữ đơn gần nhất / hàng hóa</button>`:""}<button class="btn" data-t="imp" title="${sh.ext?"Thay TOÀN BỘ dữ liệu Netsuite bằng file Excel mới (hỏi xác nhận, có thể lưu lên GitHub)":"Nhập dữ liệu từ file Excel vào bảng này (khớp theo tên cột; có cột mã/tên thì cập nhật dòng trùng, dòng chưa có thì thêm mới)"}">⬆ Nhập Excel</button><button class="btn" data-t="xlsx">⬇ Xuất Excel (đang lọc)</button><button class="btn" data-t="csv">⬇ Xuất CSV</button>${sh.pay?`<button class="btn" data-t="ktnh" title="Danh sách phiếu chi (PAY) của tất cả mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất đang chờ thanh toán: tick để chọn, xuất Excel gửi KTNH">📤 Xuất cho KTNH</button><button class="btn" data-t="ftc" title="Báo cáo PAY cho Phòng tài chính: trạng thái và số ngày dừng ở từng bước duyệt (lấy từ lịch sử phê duyệt Odoo)">📊 Báo cáo PAY (Tài chính)</button>`:""}<span class="grow"></span><button class="btn sm" data-t="cols" title="Chọn cột muốn hiện/ẩn trong bảng này (không xóa dữ liệu)">👁 Chọn cột hiển thị${hid.size?" (đang ẩn "+hid.size+")":""}</button><button class="btn sm" data-t="rzreset" title="Trả độ rộng các cột về mặc định">↔ Đặt lại độ rộng cột</button></div>
+    <div class="tblbar">${sh.ext?"":`<button class="btn" data-t="add">＋ Thêm dòng</button><button class="btn" data-t="deln" ${selSet.size?"":"disabled"}>🗑 Xóa dòng đã chọn${selSet.size?" ("+selSet.size+")":""}</button>`}${sh.ext?`<button class="btn" data-t="nsref" title="Dữ liệu Netsuite được lưu sẵn trên máy này, không tự tải lại. Bấm để lấy bản mới nhất từ GitHub (khi máy khác đã cập nhật). Nguồn hiện tại: ${esc(sh.extMeta.src||"")}${sh.extMeta.ts?", lưu lúc "+new Date(sh.extMeta.ts).toLocaleString("vi-VN"):""}">↻ Làm mới từ GitHub</button>`:""}${sh.ext?`<button class="btn" data-t="nsprune" title="Cùng một Hàng hóa thì chỉ giữ dữ liệu của N đơn hàng gần nhất (mặc định 2), xóa phần còn lại. Có xem trước số dòng và hỏi xác nhận.">🧹 Dọn: giữ đơn gần nhất / hàng hóa</button>`:""}<button class="btn" data-t="imp" title="${sh.ext?"Thay TOÀN BỘ dữ liệu Netsuite bằng file Excel mới (hỏi xác nhận, có thể lưu lên GitHub)":"Nhập dữ liệu từ file Excel vào bảng này (khớp theo tên cột; có cột mã/tên thì cập nhật dòng trùng, dòng chưa có thì thêm mới)"}">⬆ Nhập Excel</button><button class="btn" data-t="xlsx">⬇ Xuất Excel (đang lọc)</button>${sh.bank?"":`<button class="btn" data-t="csv">⬇ Xuất CSV</button>`}${sh.pay?`<button class="btn" data-t="ktnh" title="Danh sách phiếu chi (PAY) của tất cả mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất đang chờ thanh toán: tick để chọn, xuất Excel gửi KTNH">📤 Xuất cho KTNH</button><button class="btn" data-t="ftc" title="Báo cáo PAY cho Phòng tài chính: trạng thái và số ngày dừng ở từng bước duyệt (lấy từ lịch sử phê duyệt Odoo)">📊 Báo cáo PAY (Tài chính)</button>`:""}<span class="grow"></span><button class="btn sm" data-t="cols" title="Chọn cột muốn hiện/ẩn trong bảng này (không xóa dữ liệu)">👁 Chọn cột hiển thị${hid.size?" (đang ẩn "+hid.size+")":""}</button><button class="btn sm" data-t="rzreset" title="Trả độ rộng các cột về mặc định">↔ Đặt lại độ rộng cột</button></div>
     ${hid.size?`<div class="hidbar">Cột đang ẩn: ${sh.cols.filter(c=>hid.has(c.idx)).map(c=>`<button class="btn sm" data-showcol="${c.idx}" title="Hiện lại cột này">＋ ${esc(c.type==="flag"?"TT trước":colLabel(c))}</button>`).join("")}<button class="btn sm" data-showcol="all">Hiện tất cả</button></div>`:""}
     <div class="tablewrap ${sh.wf?"cards":""}"><table class="${sh.wf?"cardtbl":""}"><thead><tr><th title="Số thứ tự các dòng đang hiển thị (tự đánh lại 1, 2, 3… theo bộ lọc/tìm kiếm/sắp xếp hiện tại)">STT</th><th class="flag"><input type="checkbox" data-selall title="Chọn tất cả dòng đang hiện"></th>${sh.checklist?"<th class=\"flag\">Trạng thái</th>":""}`+
-    cols.map(c=>{const on=u.cf[c.idx]?" on":"";const lab=c.type==="flag"?"TT trước":colLabel(c);return `<th data-s="${c.idx}" class="${c.type==="flag"?"flag":colAl(sh,c)}" title="${c.type==="flag"?"Tick = PO thanh toán trước (luồng có Chờ làm TT / Đã gửi UNC)":""}">${esc(lab)}${u.sort&&u.sort.i===c.idx?(u.sort.dir>0?" ▲":" ▼"):""}<button class="fb${on}" data-f="${c.idx}" title="Lọc cột này">▾</button></th>`}).join("")+`<th></th></tr></thead><tbody>`;
+    cols.map(c=>{const on=u.cf[c.idx]?" on":"";const lab=c.type==="flag"?"TT trước":colLabel(c);return `<th data-s="${c.idx}" class="${c.type==="flag"?"flag":colAl(sh,c)}${sh.pay&&/^(công ty|nhà cung cấp|diễn giải)$/i.test(c.name.trim())?" hc":""}" title="${c.type==="flag"?"Tick = PO thanh toán trước (luồng có Chờ làm TT / Đã gửi UNC)":""}">${esc(lab)}${u.sort&&u.sort.i===c.idx?(u.sort.dir>0?" ▲":" ▼"):""}<button class="fb${on}" data-f="${c.idx}" title="Lọc cột này">▾</button></th>`}).join("")+`<th></th></tr></thead><tbody>`;
   let ckN={act:0,done:0},lastG=null,lastC=null; // tab CV theo ngày: nhóm “Đang thực hiện” ở trên, “Hoàn thành” ở dưới; trong mỗi nhóm chia theo loại việc (Nhắc chị Hương / In đề nghị TT / Mua hàng); đều đóng/mở được
   if(sh.checklist){const A=[],D=[],ci=r=>CK_CATS.findIndex(c=>c[0]===ckCat(sh,r));rows.forEach(r=>(ckDone(sh,r)?D:A).push(r));
     const by=a=>a.map((r,i)=>[r,i]).sort((x,y)=>ci(x[0])-ci(y[0])||x[1]-y[1]).map(x=>x[0]); // giữ thứ tự sắp xếp hiện tại trong từng loại
     ckN={act:A.length,done:D.length};[...A,...D].forEach(r=>{const k=(ckDone(sh,r)?"done":"act")+":"+ckCat(sh,r);ckN[k]=(ckN[k]||0)+1});rows=[...by(A),...by(D)]}
   for(const [ri,r] of rows.slice(0,u.shown).entries()){
-    const dn=sh.checklist?ckDone(sh,r):(sh.progIdx!=null&&r.done);
+    const dn=sh.checklist?ckDone(sh,r):((sh.progIdx!=null||sh.wf)&&r.done);
     if(sh.checklist){const g=dn?"done":"act";
       if(g!==lastG){lastG=g;lastC=null;const cl=!!(u.ckg&&u.ckg[g]);h+=`<tr class="ckgrp click" data-ckg="${g}"><td colspan="${cols.length+4}" style="background:var(--card-2,rgba(128,128,128,.12));font-weight:700;padding:8px;cursor:pointer">${cl?"▸":"▾"} ${g==="act"?"🟢 Đang thực hiện":"✅ Hoàn thành"} <span class="sub">${ckN[g]} việc</span></td></tr>`}
       if(u.ckg&&u.ckg[g])continue
@@ -6609,7 +6622,7 @@ function renderDueTt(){
   if(d.noTerm.size)warns.push(`<b>${d.noTerm.size} NCC</b> có PO đã nhập kho nhưng chưa có “Số ngày công nợ” nên chưa tính hạn: <i>${esc([...d.noTerm].slice(0,8).map(([k,n])=>k+" ("+n+" PO)").join("; "))}${d.noTerm.size>8?"…":""}</i>`);
   if(d.noDate)warns.push(`${d.noDate} PO đã nhận hết hàng nhưng chưa có “Ngày nhập kho” nên chưa tính hạn.`);
   const chip=(c,t)=>`<span class="chip" style="--c:${c}">${t}</span>`;
-  setMain(`<div class="toolbar"><input type="search" id="dueq" placeholder="Tìm NCC / mã PO…" value="${esc(dueQ)}"><label class="sub" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="dueLate" ${dueOnlyLate?"checked":""}>Chỉ quá hạn</label><span class="sub">${L.length} PO · gom theo NCC, PO gấp nhất lên trên</span></div>
+  setMain(`<div class="toolbar"><input type="search" id="dueq" placeholder="Tìm NCC / mã PO…" value="${esc(dueQ)}"><label class="sub" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="dueLate" ${dueOnlyLate?"checked":""}>Chỉ quá hạn</label><button class="btn sm" id="dueCloseAll" title="Thu gọn tất cả nhóm công ty và NCC">▸ Đóng các nhóm</button><button class="btn sm" id="dueOpenAll" title="Mở tất cả nhóm công ty và NCC">▾ Mở các nhóm</button><span class="sub">${L.length} PO · gom theo NCC, PO gấp nhất lên trên</span></div>
    <div class="note" style="margin:0 0 10px">Hạn thanh toán = <b>Ngày nhập kho + Số ngày công nợ</b> của NCC (cột ở tab Công nợ NCC). PO công nợ <b>chưa có phiếu PAY/BNK</b> còn <b>≤ ${DUE_WARN} ngày</b> tới hạn (hoặc đã quá hạn) được liệt kê để làm thanh toán. Hôm nay: ${fmtD(TODAY)}.</div>
    <div class="note" id="dueSelBar" style="margin:0 0 10px;position:sticky;top:0;z-index:5;border-color:var(--ok)">${dueSelHtml(d.rows)}</div>
    <div class="dbt-sum" style="margin-bottom:10px">${chip("var(--bad)",`Quá hạn ${late.length} PO · ${fmtN(sum(late))}`)} ${chip("var(--warn)",`Còn ≤ ${DUE_WARN} ngày ${soon} PO · ${fmtN(sum(d.rows)-sum(late))}`)}</div>
@@ -6622,6 +6635,8 @@ function renderDueTt(){
   $("#main").querySelectorAll("[data-duek]").forEach(c=>c.onchange=()=>{const k=c.dataset.duek,rs=k.startsWith("co:")?L.filter(x=>x.co===k.slice(3)):(()=>{const [co,n]=k.slice(4).split("|");return L.filter(x=>x.co===co&&x.sup===n)})();rs.forEach(x=>c.checked?dueSel.add(x.code):dueSel.delete(x.code));redraw()});
   const cl=$("#dueClr");if(cl)cl.onclick=()=>{dueSel.clear();redraw()};
   $("#dueLate").onchange=e=>{dueOnlyLate=e.target.checked;renderDueTt()};
+  $("#dueCloseAll").onclick=()=>{L.forEach(x=>{dueCol.add("co:"+x.co);dueCol.add("ncc:"+x.co+"|"+x.sup)});redraw()};
+  $("#dueOpenAll").onclick=()=>{dueCol.clear();redraw()};
   $("#main").querySelectorAll("[data-duet]").forEach(tr=>tr.onclick=()=>{const k=tr.dataset.duet;dueCol.has(k)?dueCol.delete(k):dueCol.add(k);redraw()}); // đóng / mở nhóm công ty, NCC
   $("#main").querySelectorAll("a[data-duepo]").forEach(a=>a.onclick=ev=>{ev.preventDefault();ev.stopPropagation();const x=L.find(y=>y.i===+a.dataset.duepo),S=nccSheets();if(x&&S)goSheet(S.dsSi,{search:x.sup.toLowerCase()})}); // bấm mã PO -> tab Công nợ NCC, lọc theo NCC
   $("#main").querySelectorAll("tr[data-due]").forEach(tr=>tr.onclick=()=>{const x=L.find(y=>y.i===+tr.dataset.due);if(!x)return;dueSel.has(x.code)?dueSel.delete(x.code):dueSel.add(x.code);redraw()}); // bấm dòng: tick -> bỏ tick -> tick…
