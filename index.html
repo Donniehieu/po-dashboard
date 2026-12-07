@@ -6281,7 +6281,7 @@ function ktnhQueueSave(){ // lưu tự nhập + tick lên git (gộp nhiều tha
 }
 const KU=s=>String(s==null?"":s).trim().replace(/\s+/g," ").toUpperCase(); // chuẩn hóa IN HOA (không phân biệt hoa/thường, gộp công ty trùng)
 /* mã công ty / mã TK nguồn: dồn các cách ghi sai về một mã chuẩn (vd. CAS NHÂN -> CÁ NHÂN) */
-const CODE_ALIAS={"CAS NHÂN":"CÁ NHÂN","CAS NHAN":"CÁ NHÂN","CA NHAN":"CÁ NHÂN","CÁ NHAN":"CÁ NHÂN","CA NHÂN":"CÁ NHÂN"};
+const CODE_ALIAS={"CAS NHÂN":"CÁ NHÂN","CAS NHAN":"CÁ NHÂN","CA NHAN":"CÁ NHÂN","CÁ NHAN":"CÁ NHÂN","CA NHÂN":"CÁ NHÂN","GR":"GREEN","CM":"CÀ MAU","CA MAU":"CÀ MAU","CẢ MAU":"CÀ MAU","MN":"DKMN"}; // gộp: GR→GREEN, CM→CÀ MAU, MN→DKMN
 const KC=s=>{const k=KU(s);return CODE_ALIAS[k]||k};
 /* mã tự sinh tăng tiến Auto_000001 cho dòng tự nhập bỏ trống số PAY/BNK hoặc mã CV (số đã dùng không bị cấp lại, kể cả khi dòng bị xóa) */
 function ktnhAutoNext(){
@@ -6389,7 +6389,7 @@ async function openKtnh(){
   m.querySelector("#kSync").onclick=()=>ktnhSync(m.querySelector("#kFull").checked);
   m.querySelector("#kAdd").onclick=()=>{
     const f=m.querySelector("#kForm");if(!f.hidden){f.hidden=true;return}f.hidden=false;
-    const codes=[...new Set(["TB","DQ","MN"].concat(ktnhAll().map(x=>x.code).filter(c=>c&&c!=="?")))].sort(); // danh sách công ty đã gộp, in hoa
+    const codes=[...new Set(["TB","DQ","DKMN"].concat(ktnhAll().map(x=>x.code).filter(c=>c&&c!=="?")))].sort(); // danh sách công ty đã gộp, in hoa
     f.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="sub">Ngày nhận chứng từ<br><input type="date" id="fD" value="${ktnhToday()}"></label><label class="sub" style="flex:1;min-width:240px">Người thụ hưởng / nội dung<br><input id="fN" style="width:100%"></label><label class="sub">Số tiền (VND)<br><input id="fA" inputmode="numeric" style="width:130px"></label><label class="sub">Công ty / Mã TK nguồn<br><select id="fC" style="width:110px">${codes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}<option value="__new">Khác…</option></select> <input id="fCn" hidden placeholder="NHẬP MÃ MỚI" style="width:100px;text-transform:uppercase"></label><label class="sub">Mã CV<br><input id="fV" style="width:90px"></label><label class="sub">Số PAY / BNK<br><input id="fP" style="width:150px" placeholder="PAY01573 hoặc PH/BNK…"></label><button class="btn" id="fOk">💾 Lưu Lại</button><button class="btn" id="fNo">Hủy</button></div>`;
     f.querySelector("#fNo").onclick=()=>{f.hidden=true};
     f.querySelector("#fN").style.textTransform="uppercase";
