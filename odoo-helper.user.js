@@ -1,19 +1,43 @@
 // ==UserScript==
 // @name         Odoo Helper + Zalo (mồi tải bản mới nhất từ dashboard, tự điền tin vào Zalo Web)
 // @namespace    https://github.com/Donniehieu
-// @version      2.1.4
-// @description  Trên Odoo: tự chạy Odoo Helper (mã nằm trong dashboard, không cần cập nhật). Trên Zalo Web: nhận tin "nhắn Zalo thủ kho" từ Odoo và tự điền vào ô chat (không tự gửi, bạn bấm Enter).
+// @version      2.2.0
+// @description  Trên Odoo: tự chạy Odoo Helper (mã nằm trong dashboard, không cần cập nhật). Trên dashboard: đọc giúp Google Sheet cho tab Chuyển tiền (bằng tài khoản Google đang đăng nhập). Trên Zalo Web: nhận tin "nhắn Zalo thủ kho" từ Odoo và tự điền vào ô chat (không tự gửi, bạn bấm Enter).
 // @match        https://erp.dekko.com.vn/*
+// @match        https://donniehieu.github.io/po-dashboard/*
 // @match        https://chat.zalo.me/*
 // @match        https://zalo.me/*
 // @updateURL    https://donniehieu.github.io/po-dashboard/odoo-helper.user.js
 // @downloadURL  https://donniehieu.github.io/po-dashboard/odoo-helper.user.js
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @connect      docs.google.com
+// @connect      googleusercontent.com
 // @run-at       document-idle
 // ==/UserScript==
 (function () {
   "use strict";
   var host = location.hostname;
+
+  /* ===== 0) Trang dashboard: cầu nối để tab Chuyển tiền đọc Google Sheet (trang web bị trình duyệt chặn đọc Google nên nhờ Tampermonkey tải giúp).
+     Chỉ cho phép đúng địa chỉ gviz của Google Sheets, bằng tài khoản Google đang đăng nhập trên trình duyệt này. ===== */
+  if (host === "donniehieu.github.io") {
+    window.addEventListener("message", function (e) {
+      var d = e.data;
+      if (e.origin !== location.origin || !d || d.qlcvgm !== "fetch" || typeof d.id !== "string" || typeof d.url !== "string") return;
+      var back = function (o) { o.qlcvgm = "result"; o.id = d.id; window.postMessage(o, location.origin); };
+      if (!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]{20,80}\/gviz\/tq\?/.test(d.url)) return back({ ok: false, error: "Địa chỉ không được phép" });
+      try {
+        GM_xmlhttpRequest({
+          method: "GET", url: d.url, timeout: 15000,
+          onload: function (r) { back({ ok: r.status >= 200 && r.status < 300, status: r.status, text: r.responseText || "" }); },
+          onerror: function () { back({ ok: false, error: "Không kết nối được Google" }); },
+          ontimeout: function () { back({ ok: false, error: "Google trả lời quá lâu" }); }
+        });
+      } catch (err) { back({ ok: false, error: String(err && err.message || err) }); }
+    });
+    document.documentElement.setAttribute("data-qlcv-gm", "1"); // báo cho dashboard biết đã có cầu nối
+    return;
+  }
 
   /* ===== 1) Trang Odoo: nạp Odoo Helper từ dashboard (tải lại mỗi giờ) ===== */
   if (host === "erp.dekko.com.vn") {

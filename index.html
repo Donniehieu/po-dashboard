@@ -2252,7 +2252,7 @@ function vtPanel(){ // danh sách tab để người có PIN chọn tab cho ngư
   ["vtAll","vtNone","vtSave"].forEach(i=>{const b=$("#"+i);if(b)b.disabled=!EDIT});
 }
 function vtAllTabs(){
-  const L=[["overview","Tổng quan"],["today","Việc hôm nay"],["duett","Đến hạn TT"],["suppliers","Nhà cung cấp"],["po360","PO 360°"],["report","Báo cáo công việc"],["notif","Thông báo"],["history","Lịch sử"],["clock","Đồng hồ"],["nsload","Netsuite Data"]];
+  const L=[["overview","Tổng quan"],["today","Việc hôm nay"],["duett","Đến hạn TT"],["suppliers","Nhà cung cấp"],["po360","PO 360°"],["report","Báo cáo công việc"],["notif","Thông báo"],["history","Lịch sử"],["clock","Đồng hồ"],["ctien","Chuyển tiền"],["nsload","Netsuite Data"]];
   state.sheets.forEach(sh=>{if(!sh.ext)L.push(["s:"+norm(sh.name),sh.name])});
   return L;
 }
@@ -5088,6 +5088,7 @@ function renderTabs(){
   if(state.sheets.some(s=>s.wf))items.push({r:5.5,h:`<button data-i="suppliers" class="${on("suppliers")}">🏭 Nhà cung cấp</button>`});
   if(state.sheets.some(s=>s.wf)){const dn=dueTtRows().rows.length;items.push({r:2,h:`<button data-i="duett" class="${on("duett")}" title="PO công nợ của NCC sắp / đã đến hạn thanh toán (hạn = ngày nhập kho + số ngày công nợ của NCC)">⏰ Đến hạn TT<span class="n">${dn}</span></button>`})}
   items.push({r:12,h:`<button data-i="clock" class="${on("clock")}">🕐 Đồng hồ</button>`}); // gom vào “Khác”
+  items.push({r:5.97,h:`<button data-i="ctien" class="${on("ctien")}" title="Bảng chuyển tiền (sheet CHUYEN_TIEN, đọc qua Apps Script riêng)">💸 Chuyển tiền</button>`});
   {const nu=notifUnread();items.push({r:5.95,h:`<button data-i="notif" class="${on("notif")}">🔔 Thông báo<span class="n" id="notifBadge" ${nu?"":"hidden"}>${nu}</span></button>`})}
   state.sheets.forEach((s,i)=>items.push({r:rankSheet(s),h:`<button data-i="${i}" class="${on(i)}">${esc(s.name)}<span class="n">${s.rows.length}</span></button>`}));
   if(!state.nsSheet&&state.sheets.length)items.push({r:13,h:`<button data-i="nsload" title="Dữ liệu từ NetSuite (file riêng Netsuite_data.xlsx, tải khi bấm lần đầu)">📊 Netsuite Data</button>`});
@@ -5100,7 +5101,7 @@ function renderTabs(){
   t.innerHTML=main.map(x=>x.h).join("")+(minor.length?`<button type="button" class="tmore ${minorOn?"on":""}" id="tMore" aria-haspopup="true">${minorOn?esc(lbl(minorOn.h)):"Khác"} ▾</button>`:"");
   let mn=$("#tmenu");if(!mn){mn=document.createElement("div");mn.id="tmenu";mn.className="tmenu";document.body.appendChild(mn)}
   mn.innerHTML=minor.map(x=>x.h).join("");mn.classList.remove("open");
-  const goTab=v=>{if(v==="nsload"){nsLoad(true);return}state.active=(v==="overview"||v==="priority"||v==="today"||v==="po360"||v==="history"||v==="notif"||v==="suppliers"||v==="report"||v==="duett"||v==="clock")?v:+v;renderTabs();render();scrollTo(0,0)};
+  const goTab=v=>{if(v==="nsload"){nsLoad(true);return}state.active=(v==="overview"||v==="priority"||v==="today"||v==="po360"||v==="history"||v==="notif"||v==="suppliers"||v==="report"||v==="duett"||v==="clock"||v==="ctien")?v:+v;renderTabs();render();scrollTo(0,0)};
   t.querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>goTab(b.dataset.i));
   mn.querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>{mn.classList.remove("open");goTab(b.dataset.i)});
   const mb=$("#tMore");if(mb)mb.onclick=e=>{e.stopPropagation();if(mn.classList.toggle("open")){const r=mb.getBoundingClientRect();mn.style.left=Math.max(8,Math.min(r.left,innerWidth-mn.offsetWidth-8))+"px";mn.style.top=(r.bottom+4)+"px"}};
@@ -5127,8 +5128,8 @@ function navGo(d){
   if(NAV.h[NAV.i]&&NAV.h[NAV.i].k===cur)NAV.h[NAV.i].v=captureView();
   if(NAV.i>=0&&NAV.h[NAV.i].k!==cur){NAV.h.splice(NAV.i+1);NAV.h.push({k:cur,o:JSON.parse(cur),v:captureView()});if(NAV.h.length>NAV.max)NAV.h.shift();NAV.i=NAV.h.length-1}
   const j=NAV.i+d;if(j<0||j>=NAV.h.length)return;NAV.i=j;const o=NAV.h[j].o;
-  const si=typeof o.a==="string"&&!["overview","priority","today","po360","history","notif","suppliers","report","duett","clock"].includes(o.a)?state.sheets.findIndex(x=>x.name===o.a):-1;
-  if(typeof o.a==="string"&&si<0&&!["overview","priority","today","po360","history","notif","suppliers","report","duett","clock"].includes(o.a)){toast("Bảng đó không còn nữa.",true);navUi();return}
+  const si=typeof o.a==="string"&&!["overview","priority","today","po360","history","notif","suppliers","report","duett","clock","ctien"].includes(o.a)?state.sheets.findIndex(x=>x.name===o.a):-1;
+  if(typeof o.a==="string"&&si<0&&!["overview","priority","today","po360","history","notif","suppliers","report","duett","clock","ctien"].includes(o.a)){toast("Bảng đó không còn nữa.",true);navUi();return}
   NAV.lock=true;
   try{
     if(si>=0){const u=state.sheets[si].ui,v=o.u;u.filters={...v.filters};u.cf=Object.fromEntries(Object.entries(v.cf||{}).map(([k,f])=>[k,{...f,vals:f.vals?new Set(f.vals):null}]));
@@ -5148,7 +5149,7 @@ function render(){
   const same=state._rt===state.active,v=same?captureView():null;
   renderMain();state._rt=state.active;if(v)restoreView(v);
 }
-function renderMain(){state.active==="po360"?renderPo360():state.active==="report"?renderReport(true):state.active==="today"?renderToday():state.active==="overview"?renderOverview():state.active==="priority"?(state.active="today",renderToday()):state.active==="history"?renderHistory():state.active==="notif"?renderNotif():state.active==="suppliers"?renderSuppliers():state.active==="duett"?renderDueTt():state.active==="clock"?renderClockTab():renderSheet(state.sheets[state.active])}
+function renderMain(){state.active==="po360"?renderPo360():state.active==="report"?renderReport(true):state.active==="today"?renderToday():state.active==="overview"?renderOverview():state.active==="priority"?(state.active="today",renderToday()):state.active==="history"?renderHistory():state.active==="notif"?renderNotif():state.active==="suppliers"?renderSuppliers():state.active==="duett"?renderDueTt():state.active==="clock"?renderClockTab():state.active==="ctien"?renderCtien():renderSheet(state.sheets[state.active])}
 
 function sheetStats(sh){
   const o={rows:sh.rows.length};
@@ -5966,6 +5967,7 @@ function showOdooFail(run){
 const hideOdooFail=()=>{$("#odooBar").hidden=true};
 async function requestSync(manual){
   if(manual&&viewOnly()){toast(VIEW_MSG,true);return false}
+  ctLoad(); // bảng Chuyển tiền được tải lại cùng lúc với đồng bộ Odoo
   const c=ghCfg();
   if(!ghReady()){toast("Chưa kết nối GitHub, hãy nhập file Odoo thủ công.",true);return false}
   try{
@@ -6810,6 +6812,88 @@ function renderClockTab(){
   $("#clkSelPomo").onchange=e=>clkSetPomo(e.target.checked);$("#clkPOff").onclick=()=>clkSetPomo(false);
   $("#clkTz").onchange=e=>{clkSt.tz=e.target.value;clkSave();clkTick()};
   clkTick();
+}
+/* ============ Chuyển tiền: đọc sheet CHUYEN_TIEN bằng tài khoản Google đang đăng nhập, thông qua loader Tampermonkey (bản 2.2.0+, chạy trên chính trang dashboard). Tải cùng lúc với đồng bộ Odoo. Dữ liệu chỉ nằm trong bộ nhớ trang, không ghi vào repo hay localStorage ============ */
+const CT_KEY="qlcv:ctien",CT={rows:null,q:"",shown:200,busy:false,err:"",at:""};
+const ctCfg=()=>Object.assign({link:"",sheet:"CHUYEN_TIEN"},store.get(CT_KEY)||{});
+const ctId=()=>{const l=String(ctCfg().link||"").trim(),m=/\/d\/([A-Za-z0-9_-]{20,})/.exec(l);return m?m[1]:(/^[A-Za-z0-9_-]{20,}$/.test(l)?l:"")};
+const CT_PATH=()=>ktnhDir()+"chuyen-tien.json"; // cấu hình dùng chung giữa các máy: lưu trong kho dữ liệu riêng tư trên GitHub (cùng chỗ với view-tabs.json)
+async function ctCfgLoad(){
+  if(!ghReady())return false;
+  try{const c=ghCfg(),r=await fetch(ghUrl(c,"contents/"+CT_PATH().split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:ghHead(c),cache:"no-store"});
+    if(!r.ok)return false;
+    const j=await r.json(),o=JSON.parse(new TextDecoder().decode(b64ToBuf(j.content)));
+    if(o&&typeof o.link==="string"&&o.link.trim()){store.set(CT_KEY,{link:o.link.trim(),sheet:String(o.sheet||"CHUYEN_TIEN").trim()||"CHUYEN_TIEN"});return true}
+  }catch(e){}
+  return false;
+}
+async function ctCfgSave(cfg){await ghPutPath(CT_PATH(),new TextEncoder().encode(JSON.stringify({link:cfg.link,sheet:cfg.sheet,t:new Date().toLocaleString("vi-VN")},null,1)),"Dashboard: nguồn dữ liệu Chuyển tiền")}
+function ctGm(url){ // nhờ Tampermonkey tải giúp (trang dashboard bị trình duyệt chặn đọc thẳng Google)
+  return new Promise((ok,no)=>{
+    const id="ct"+Date.now()+Math.random().toString(36).slice(2);
+    const h=e=>{const d=e.data;if(e.origin!==location.origin||!d||d.qlcvgm!=="result"||d.id!==id)return;clearTimeout(to);removeEventListener("message",h);d.ok?ok(d.text):no(new Error(d.error||("Google trả lỗi "+d.status)))};
+    const to=setTimeout(()=>{removeEventListener("message",h);no(new Error("Tampermonkey không phản hồi (hoặc Google đang chậm). Thử bấm Tải lại."))},20000);
+    addEventListener("message",h);postMessage({qlcvgm:"fetch",id,url},location.origin);
+  });
+}
+function ctCsv(t){
+  const rows=[];let r=[],c="",q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===","){r.push(c);c=""}
+    else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&t[i+1]==="\n")i++;r.push(c);rows.push(r);r=[];c=""}
+    else c+=ch}
+  if(c!==""||r.length){r.push(c);rows.push(r)}
+  return rows;
+}
+async function ctLoad(){
+  if(CT.busy)return;
+  CT.busy=true;CT.err="";if(state.active==="ctien")renderCtien();
+  if(!CT.synced){CT.synced=true;await ctCfgLoad()} // mỗi lần mở trang lấy cấu hình dùng chung mới nhất từ GitHub
+  if(!ctId()){CT.busy=false;CT.err="Chưa có link Google Sheet nguồn. Nhập ở mục “Nguồn dữ liệu” (máy có quyền sửa nhập một lần, các máy khác tự nhận).";if(state.active==="ctien")renderCtien();return}
+  try{
+    for(let i=0;i<10&&!document.documentElement.hasAttribute("data-qlcv-gm");i++)await new Promise(r=>setTimeout(r,300));
+    if(!document.documentElement.hasAttribute("data-qlcv-gm"))throw new Error("Chưa có Tampermonkey bản 2.2.0 trở lên trên trang này: hãy cập nhật script “Odoo Helper + Zalo” (cho phép kết nối docs.google.com) rồi tải lại trang.");
+    const text=await ctGm("https://docs.google.com/spreadsheets/d/"+ctId()+"/gviz/tq?tqx=out:csv&headers=1&sheet="+encodeURIComponent(ctCfg().sheet||"CHUYEN_TIEN")+"&range=A:J");
+    if(/^\s*</.test(text))throw new Error("Google không trả dữ liệu: tài khoản Google đang đăng nhập chưa xem được sheet, hoặc tên sheet sai.");
+    const v=ctCsv(text).map(r=>r.slice(0,10));let end=v.length;
+    while(end>1&&v[end-1].slice(1).every(x=>x===""))end--; // bỏ dòng cuối chỉ có ngày điền sẵn ở cột A
+    CT.rows=v.slice(0,end);CT.at=new Date().toLocaleTimeString("vi-VN");CT.shown=200;
+  }catch(e){CT.err=e.message}
+  CT.busy=false;if(state.active==="ctien")renderCtien();
+}
+function renderCtien(){
+  const c=ctCfg(),ok=!!ctId();
+  const cfg=`<details ${ok?"":"open"} class="card" style="margin:0 0 12px"><summary><b>⚙ Nguồn dữ liệu</b> <small>${ok?"đã cài":"chưa cài"}</small></summary>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="ctLink" placeholder="Link Google Sheet nguồn (https://docs.google.com/spreadsheets/d/…)" value="${esc(c.link)}" style="flex:3;min-width:260px"><input id="ctSheet" placeholder="Tên sheet" value="${esc(c.sheet)}" style="flex:1;min-width:140px"><button class="btn sm" id="ctSave">Lưu & tải</button></div>
+    <div class="sub" style="margin-top:6px">Tự tải cùng lúc với đồng bộ Odoo. Dữ liệu được đọc bằng tài khoản Google đang đăng nhập trên trình duyệt này (tài khoản phải xem được sheet) thông qua Tampermonkey bản 2.2.0 trở lên. Cấu hình (link + tên sheet) lưu dùng chung trong kho dữ liệu riêng tư trên GitHub: máy có quyền sửa nhập một lần, các máy khác tự nhận. Mỗi máy vẫn cần Tampermonkey 2.2.0+ và đăng nhập Google.</div></details>`;
+  let body="";
+  if(CT.busy)body=`<div class="note">Đang tải dữ liệu từ Google Sheet…</div>`;
+  else if(CT.err)body=`<div class="note" style="border-color:#c62828">⚠ ${esc(CT.err)}</div>`;
+  else if(!CT.rows)body=`<div class="note">${ok?"Bấm “Tải lại” để lấy dữ liệu.":"Nhập link Google Sheet nguồn ở trên để bắt đầu."}</div>`;
+  else{
+    const head=CT.rows[0]||[],q=CT.q.toLowerCase(),all=CT.rows.slice(1),L=q?all.filter(r=>r.some(x=>String(x).toLowerCase().includes(q))):all,show=L.slice(0,CT.shown);
+    const th=head.map(h=>`<th style="background:#1a73e8;color:#fff;border:1px solid #8a8a8a;padding:6px 8px;position:sticky;top:0;white-space:nowrap">${esc(h)}</th>`).join("");
+    const tr=show.map(r=>`<tr>${head.map((_,i)=>`<td style="border:1px solid #bdbdbd;padding:4px 8px;white-space:nowrap;${i===2?"text-align:right":""}">${esc(r[i]??"")}</td>`).join("")}</tr>`).join("");
+    body=`<div class="sub" style="margin:0 0 6px">${L.length} dòng${q?" khớp tìm kiếm":""} · tải lúc ${esc(CT.at)}${L.length>show.length?` · đang hiện ${show.length}`:""}</div>
+      <div style="overflow:auto;max-height:70vh"><table style="border-collapse:collapse;font-size:13px"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>
+      ${L.length>show.length?`<button class="btn sm" id="ctMore" style="margin-top:8px">Hiện thêm 500 dòng</button>`:""}`;
+  }
+  setMain(`<div class="toolbar"><input type="search" id="ctq" placeholder="Tìm trong bảng chuyển tiền…" value="${esc(CT.q)}"><button class="btn sm" id="ctReload" ${ok?"":"disabled"}>↻ Tải lại</button></div>${cfg}${body}`);
+  $("#ctq").oninput=e=>{CT.q=e.target.value;CT.shown=200;const p=e.target.selectionStart;renderCtien();const n=$("#ctq");n.focus();n.setSelectionRange(p,p)};
+  $("#ctReload").onclick=()=>ctLoad();
+  $("#ctSave").onclick=async()=>{
+    const cfg={link:$("#ctLink").value.trim(),sheet:$("#ctSheet").value.trim()||"CHUYEN_TIEN"};
+    store.set(CT_KEY,cfg);CT.synced=true;CT.rows=null;
+    if(!ctId()){CT.err="Link không hợp lệ: hãy dán link Google Sheet (https://docs.google.com/spreadsheets/d/…).";renderCtien();return}
+    if(viewOnly())toast("Đang ở chế độ chỉ xem: cấu hình chỉ lưu trên máy này. Nhập mã PIN để lưu dùng chung cho các máy khác.",true);
+    else if(!ghReady())toast("Chưa kết nối GitHub: cấu hình chỉ lưu trên máy này.",true);
+    else{try{await ctCfgSave(cfg);toast("Đã lưu cấu hình dùng chung: các máy khác sẽ tự nhận khi mở dashboard ✔")}catch(e){toast("Không lưu dùng chung được: "+e.message,true)}}
+    ctLoad();
+  };
+  if($("#ctMore"))$("#ctMore").onclick=()=>{CT.shown+=500;renderCtien()};
+  if(!CT.rows&&!CT.busy&&!CT.err)ctLoad();
 }
 function renderSuppliers(){
   const q=(state.supQ||"").toLowerCase();
