@@ -2276,8 +2276,9 @@ const tabKeyOf=a=>typeof a==="number"?(state.sheets[a]?"s:"+norm(state.sheets[a]
 const tabAllowed=a=>!VIEW_TABS||EDIT||VIEW_TABS.includes(tabKeyOf(a));
 async function viewTabsLoad(){
   if(!ghReady()||LINK_VT)return;
-  try{const c=ghCfg(),r=await fetch(ghUrl(c,"contents/"+VT_PATH().split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:ghHead(c),cache:"no-store"});
+  try{await mcfgLoad();const c=ghCfg(),r=await fetch(ghUrl(c,"contents/"+VT_PATH().split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:ghHead(c),cache:"no-store"});
     let v=null;if(r.ok){const j=await r.json(),o=JSON.parse(new TextDecoder().decode(b64ToBuf(j.content)));if(Array.isArray(o.tabs)&&o.tabs.length)v=o.tabs}else if(r.status!==404)return;
+    const mine=machTabs();if(mine)v=mine; // máy này có cấu hình riêng (đặt ở panel Máy truy cập) thì ưu tiên hơn cấu hình chung
     if(JSON.stringify(v)!==JSON.stringify(VIEW_TABS)){VIEW_TABS=v;store.set("qlcv:viewtabs",v);if(state.sheets.length){renderTabs();render()}}
   }catch(e){}
 }
@@ -2298,7 +2299,20 @@ function vtAllTabs(){
    Panel “🖥 Máy truy cập” đọc cả thư mục để biết máy nào đang mở (lần cuối trong 6 phút), vào lần đầu lúc nào; tên máy do từng máy tự đặt và được ghi kèm vào Lịch sử thao tác. ===== */
 const MACH_K="qlcv:machine",MACH_ON_MS=6*60*1000,MACH_BEAT_MS=3*60*1000;
 const MACH=(()=>{let m=store.get(MACH_K);if(!m||!m.id){m={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),name:"",first:new Date().toISOString()};store.set(MACH_K,m)}return m})();
-const machName=()=>MACH.name||("Máy "+MACH.id.slice(-4));
+/* Cấu hình riêng từng máy (người có PIN đặt ở panel Máy truy cập): data/machine-config.json = {m:{<mã máy>:{name,tabs}}}; name thay tên máy tự đặt, tabs thay cấu hình tab chung (cùng định dạng view-tabs, gồm “x:ktnh/x:ftc”) */
+let MCFG=store.get("qlcv:mcfg")||{};
+const MC_PATH=()=>ktnhDir()+"machine-config.json";
+const machName=()=>(MCFG[MACH.id]&&MCFG[MACH.id].name)||MACH.name||("Máy "+MACH.id.slice(-4));
+const machTabs=()=>{if(EDIT||LINK_VT)return null;const m=MCFG[MACH.id];return m&&Array.isArray(m.tabs)&&m.tabs.length?m.tabs:null};
+async function mcfgGet(){const c=ghCfg(),r=await fetch(ghUrl(c,"contents/"+MC_PATH().split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:ghHead(c),cache:"no-store"});
+  if(r.status===404)return {};if(!r.ok)throw new Error("GitHub trả lỗi "+r.status);
+  const o=JSON.parse(new TextDecoder().decode(b64ToBuf((await r.json()).content)));return o&&o.m&&typeof o.m==="object"?o.m:{}}
+async function mcfgLoad(){try{MCFG=await mcfgGet();store.set("qlcv:mcfg",MCFG)}catch(e){}}
+async function mcfgSave(id,cfg){ // cfg=null: bỏ cấu hình riêng
+  const m=await mcfgGet();if(cfg)m[id]=cfg;else delete m[id];
+  await ghPutPath(MC_PATH(),new TextEncoder().encode(JSON.stringify({m,t:new Date().toLocaleString("vi-VN")},null,1)),"Dashboard: cấu hình riêng từng máy");
+  MCFG=m;store.set("qlcv:mcfg",m);
+}
 const machPath=id=>ktnhDir()+"machines/"+id+".json";
 let machBusy=false,machLast=0;
 function machDevice(){const u=navigator.userAgent,os=/Windows/.test(u)?"Windows":/Android/.test(u)?"Android":/iPhone|iPad/.test(u)?"iOS":/Mac/.test(u)?"macOS":/Linux/.test(u)?"Linux":"?",br=/Edg\//.test(u)?"Edge":/Chrome\//.test(u)?"Chrome":/Firefox\//.test(u)?"Firefox":/Safari\//.test(u)?"Safari":"?";return os+" · "+br}
@@ -2307,7 +2321,7 @@ async function machBeat(force){
   if(!force&&(document.hidden||Date.now()-machLast<MACH_BEAT_MS-1000))return;
   machBusy=true;
   try{
-    const o={id:MACH.id,name:MACH.name,first:MACH.first,last:new Date().toISOString(),mode:EDIT?"sửa":"xem",dev:machDevice()};
+    const o={id:MACH.id,name:machName(),first:MACH.first,last:new Date().toISOString(),mode:EDIT?"sửa":"xem",dev:machDevice()};
     await ghPutPath(machPath(MACH.id),new TextEncoder().encode(JSON.stringify(o)),"Dashboard: máy truy cập "+machName());
     machLast=Date.now();
   }catch(e){console.warn("Máy truy cập:",e.message)}
@@ -2330,9 +2344,29 @@ async function machPanel(){
   list.sort((a,b)=>String(b.last||"").localeCompare(String(a.last||"")));
   const on=x=>now-new Date(x.last)<MACH_ON_MS;
   box.innerHTML=`<div class="sub"><b>${list.filter(on).length}</b> máy đang mở / ${list.length} máy đã vào</div>`
-    +`<div class="tablewrap" style="max-height:260px"><table><thead><tr><th>Máy</th><th>Lần đầu vào</th><th>Lần cuối</th></tr></thead><tbody>`
-    +list.map(x=>`<tr><td>${on(x)?"🟢":"⚪"} <b>${esc(x.name||"Máy "+String(x.id).slice(-4))}</b>${x.id===MACH.id?" <span class='sub'>(máy này)</span>":""}<div class="sub">${esc(x.mode==="sửa"?"chế độ sửa":"chế độ xem")} · ${esc(x.dev||"")}</div></td><td>${fmt(x.first)}</td><td>${fmt(x.last)}</td></tr>`).join("")
-    +`</tbody></table></div>`;
+    +`<div class="tablewrap" style="max-height:260px"><table><thead><tr><th>Máy</th><th>Lần đầu vào</th><th>Lần cuối</th>${EDIT?"<th></th>":""}</tr></thead><tbody>`
+    +list.map(x=>`<tr><td>${on(x)?"🟢":"⚪"} <b>${esc(x.name||"Máy "+String(x.id).slice(-4))}</b>${x.id===MACH.id?" <span class='sub'>(máy này)</span>":""}<div class="sub">${esc(x.mode==="sửa"?"chế độ sửa":"chế độ xem")} · ${esc(x.dev||"")}</div></td><td>${fmt(x.first)}</td><td>${fmt(x.last)}</td>${EDIT?`<td><button type="button" class="btn sm" data-mc="${esc(x.id)}" title="Đặt tên và cấu hình tab riêng cho máy này">⚙${MCFG[x.id]?" ✔":""}</button></td>`:""}</tr>`).join("")
+    +`</tbody></table></div><div id="machEdit"></div>`;
+  box.querySelectorAll("[data-mc]").forEach(b=>b.onclick=()=>machEdit(list.find(x=>x.id===b.dataset.mc)));
+}
+function machEdit(x){ // cấu hình riêng cho 1 máy: tên + tab được thấy
+  const ed=$("#machEdit");if(!ed||!x)return;
+  const cfg=MCFG[x.id]||{},cur=Array.isArray(cfg.tabs)?cfg.tabs:VIEW_TABS,own=Array.isArray(cfg.tabs)&&cfg.tabs.length;
+  ed.innerHTML=`<div class="card" style="margin-top:8px;padding:8px"><b>⚙ Cấu hình máy: ${esc(x.name||"Máy "+String(x.id).slice(-4))}</b>
+    <div class="sub" style="margin-top:4px">Tên máy (người có PIN đặt, thay tên máy tự đặt):</div><input type="text" id="mcName" maxlength="40" value="${esc(cfg.name||"")}" placeholder="${esc(x.name||"")}" style="width:100%">
+    <label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="mcOwn" ${own?"checked":""}> Dùng cấu hình tab riêng cho máy này (bỏ chọn = theo cấu hình chung)</label>
+    <div id="mcTabs" style="display:${own?"flex":"none"};flex-direction:column;gap:2px;max-height:200px;overflow:auto;margin-top:4px">${vtAllTabs().map(([k,n])=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-mt="${esc(k)}" ${!cur||cur.includes(k)?"checked":""}> ${esc(n)}</label>`).join("")}
+      <div class="sub" style="font-weight:700;margin-top:4px">Tab nhỏ trong Phiếu thanh toán</div>${SUBTABS.map(([k,n])=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ms="${k}" ${!cur||!cur.includes("x:"+k)?"checked":""}> ${esc(n)}</label>`).join("")}</div>
+    <div style="display:flex;gap:4px;margin-top:6px"><button type="button" class="btn sm primary" id="mcSave">💾 Lưu cho máy này</button><button type="button" class="btn sm" id="mcClose">Đóng</button></div></div>`;
+  $("#mcOwn").onchange=e=>{$("#mcTabs").style.display=e.target.checked?"flex":"none"};
+  $("#mcClose").onclick=()=>{ed.innerHTML=""};
+  $("#mcSave").onclick=async()=>{
+    const name=$("#mcName").value.trim().slice(0,40);let tabs=null;
+    if($("#mcOwn").checked){
+      const ks=[...ed.querySelectorAll("[data-mt]")].filter(c=>c.checked).map(c=>c.dataset.mt),hid=[...ed.querySelectorAll("[data-ms]")].filter(c=>!c.checked).map(c=>"x:"+c.dataset.ms);
+      if(!ks.length)return toast("Chọn ít nhất một tab cho máy này.",true);tabs=[...ks,...hid];
+    }
+    try{await mcfgSave(x.id,name||tabs?{name:name||undefined,tabs:tabs||undefined}:null);toast("Đã lưu cấu hình cho máy này. Máy đó áp dụng khi mở lại trang hoặc trong vài phút.");machPanel()}catch(e){toast("Không lưu được: "+e.message,true)}};
 }
 
 /* ============ Đọc .xlsx (không cần thư viện ngoài) ============ */
@@ -3339,7 +3373,7 @@ async function pinCheckStored(){ // PIN đã đổi ở máy khác thì máy nà
   $("#vtLink").onclick=()=>vtCopy();
   $("#machSave").onclick=async()=>{MACH.name=$("#machName").value.trim().slice(0,40);store.set(MACH_K,MACH);await machBeat(true);toast("Đã lưu tên máy: "+machName());machPanel()};
   $("#machReload").onclick=()=>machPanel();
-  setTimeout(()=>machBeat(true),3000);setInterval(()=>machBeat(),60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)machBeat()});
+  setTimeout(()=>machBeat(true),3000);setInterval(()=>machBeat(),60000);setInterval(()=>{if(!document.hidden)viewTabsLoad()},300000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)machBeat()});
   $("#vtSave").onclick=async()=>{
     if(!EDIT)return toast(VIEW_MSG,true);
     const ks=[...document.querySelectorAll("[data-vt]")].filter(c=>c.checked).map(c=>c.dataset.vt),all=document.querySelectorAll("[data-vt]").length;
