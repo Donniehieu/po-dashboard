@@ -6231,7 +6231,7 @@ const xe=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'
 /* ---- Xuất Excel cho KTNH: phiếu chi (PAY) của TẤT CẢ người tạo, MỌI trạng thái (file data/pay-ktnh.json do nút “Đồng bộ PAY” chạy workflow sync-ktnh.yml, lũy tiến).
    Dữ liệu đã tải được cache trong trình duyệt (IndexedDB + ETag nên mở lại không tải lại). Dòng tự nhập + tick/Mã CV lưu trong data/pay-ktnh-manual.json (đẩy lên git). ---- */
 const KTNH_KEY="qlcv:ktnh:v1",KTNH_MAN_KEY="qlcv:ktnhman:v1";
-const ktnhSt={co:"",q:"",stt:"__wait",only:false,shown:200};
+const ktnhSt={co:"",q:"",stt:"__wait",only:false,shown:200,d1:"",d2:""};
 const ktnhS={items:[],synced:null,sha:null,manual:[],ticks:{},loaded:false,manSha:null,saveT:null,saving:false,syncing:false};
 const ktnhDir=()=>{const c=ghCfg(),i=c.path.lastIndexOf("/");return i>=0?c.path.slice(0,i+1):""};
 const ktnhToday=()=>{const d=new Date();return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`};
@@ -6309,7 +6309,7 @@ async function openKtnh(){
       <label class="sub" title="Đọc lại toàn bộ phiếu từ Odoo thay vì chỉ phiếu mới/đổi"><input type="checkbox" id="kFull"> đọc lại toàn bộ</label><button class="btn" id="kSync">🔄 Đồng bộ PAY</button><button class="btn" id="kClose">✕ Đóng</button></div>
     <div class="sub" id="kBar" style="margin:4px 0 8px"></div>
     <div class="sub" style="margin:0 0 10px">Tất cả phiếu chi NCC của mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất (mọi trạng thái). Tick để chọn gửi KTNH; <b>Ngày nhận chứng từ = ngày bạn tick</b>. Mã CV nhập tay. Tick, Mã CV và dòng tự nhập được lưu lên git.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="kQ" placeholder="Tìm số PAY, NCC, số tiền…" style="min-width:240px"><button class="btn sm" id="kClr" title="Bỏ toàn bộ bộ lọc và ô tìm kiếm">✕ Bỏ lọc dữ liệu</button><select id="kCo"></select><select id="kSt"></select><label class="sub"><input type="checkbox" id="kOnly"> chỉ đã tick</label><span style="flex:1"></span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input type="search" id="kQ" placeholder="Tìm số PAY, NCC, số tiền…" style="min-width:240px"><button class="btn sm" id="kClr" title="Bỏ toàn bộ bộ lọc và ô tìm kiếm">✕ Bỏ lọc dữ liệu</button><select id="kCo"></select><select id="kSt"></select><label class="sub"><input type="checkbox" id="kOnly"> chỉ đã tick</label><label class="sub" title="Lọc theo Ngày nhận chứng từ (ngày tick). Khi chọn khoảng ngày chỉ hiện các phiếu đã tick trong khoảng đó.">Ngày nhận từ <input type="date" id="kD1"></label><label class="sub">đến <input type="date" id="kD2"></label><button class="btn sm" id="kDx" title="Bỏ lọc ngày">✕ ngày</button><span style="flex:1"></span>
       <button class="btn" id="kAdd">＋ Thêm thủ công</button><button class="btn" id="kAll">☑ Chọn tất cả đang lọc</button><button class="btn" id="kNone">☐ Bỏ chọn tất cả</button><button class="btn" id="kExp" style="font-weight:700">⬇ Xuất Excel</button></div>
     <div id="kForm" hidden class="card" style="margin:0 0 10px"></div>
     <div id="kDup" hidden class="card" style="margin:0 0 10px;border-color:var(--bad)"></div>
@@ -6334,8 +6334,11 @@ async function openKtnh(){
   m.querySelector("#kSt").onchange=e=>{ktnhSt.stt=e.target.value;ktnhSt.shown=200;fill()};
   m.querySelector("#kClr").onclick=()=>{ktnhSt.co="";ktnhSt.q="";ktnhSt.stt="";ktnhSt.only=false;ktnhSt.shown=200;m.querySelector("#kQ").value="";m.querySelector("#kOnly").checked=false;m.querySelector("#kCo").value="";m.querySelector("#kSt").value="";fill()};
   m.querySelector("#kQ").value=ktnhSt.q;m.querySelector("#kQ").oninput=e=>{ktnhSt.q=e.target.value.trim().toLowerCase();ktnhSt.shown=200;fill()};
+  m.querySelector("#kD1").value=ktnhSt.d1;m.querySelector("#kD2").value=ktnhSt.d2;
+  m.querySelector("#kD1").onchange=e=>{ktnhSt.d1=e.target.value;ktnhSt.shown=200;fill()};m.querySelector("#kD2").onchange=e=>{ktnhSt.d2=e.target.value;ktnhSt.shown=200;fill()};
+  m.querySelector("#kDx").onclick=()=>{ktnhSt.d1=ktnhSt.d2="";m.querySelector("#kD1").value=m.querySelector("#kD2").value="";fill()};
   m.querySelector("#kOnly").checked=ktnhSt.only;m.querySelector("#kOnly").onchange=e=>{ktnhSt.only=e.target.checked;fill()};
-  const shown=()=>{const t=ktnhS.ticks;return ktnhAll().filter(x=>(!ktnhSt.co||(x.code||"?")===ktnhSt.co)&&(!ktnhSt.stt||(ktnhSt.stt==="__wait"?(KTNH_WAIT.includes(x.st)||x.man):x.st===ktnhSt.stt))&&(!ktnhSt.only||t[x.id])&&(!ktnhSt.q||(x.no+" "+(x.cur||"")+" "+x.ncc+" "+(x.note||"")).toLowerCase().includes(ktnhSt.q)||qAmt(ktnhSt.q,x.amt)))};
+  const shown=()=>{const t=ktnhS.ticks;return ktnhAll().filter(x=>(!ktnhSt.co||(x.code||"?")===ktnhSt.co)&&(!ktnhSt.stt||((ktnhSt.d1||ktnhSt.d2)&&ktnhSt.stt==="__wait")||(ktnhSt.stt==="__wait"?(KTNH_WAIT.includes(x.st)||x.man):x.st===ktnhSt.stt))&&(!ktnhSt.only||t[x.id])&&(!(ktnhSt.d1||ktnhSt.d2)||(t[x.id]&&(!ktnhSt.d1||t[x.id].d>=ktnhSt.d1)&&(!ktnhSt.d2||t[x.id].d<=ktnhSt.d2)))&&(!ktnhSt.q||(x.no+" "+(x.cur||"")+" "+x.ncc+" "+(x.note||"")).toLowerCase().includes(ktnhSt.q)||qAmt(ktnhSt.q,x.amt)))};
   function fill(){
     const t=ktnhS.ticks,all=ktnhAll(),L=shown(),sel=all.filter(x=>t[x.id]),sum=sel.reduce((a,x)=>a+x.amt,0);
     m.querySelector("#kInfo").textContent=`${L.length}/${all.length} phiếu · đã chọn ${sel.length} · tổng ${fmtN(sum)} đ`;bar();
