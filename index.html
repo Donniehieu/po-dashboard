@@ -6232,30 +6232,49 @@ const xe=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'
    Dữ liệu đã tải được cache trong trình duyệt (IndexedDB + ETag nên mở lại không tải lại). Dòng tự nhập + tick/Mã CV lưu trong data/pay-ktnh-manual.json (đẩy lên git). ---- */
 const KTNH_KEY="qlcv:ktnh:v1",KTNH_MAN_KEY="qlcv:ktnhman:v1";
 const ktnhSt={co:"",q:"",stt:"__wait",only:false,shown:200,d1:"",d2:""};
-const ktnhS={items:[],synced:null,sha:null,manual:[],ticks:{},loaded:false,manSha:null,saveT:null,saving:false,syncing:false};
+const ktnhS={gone:{},items:[],synced:null,sha:null,manual:[],ticks:{},loaded:false,manSha:null,saveT:null,saving:false,syncing:false};
 const ktnhDir=()=>{const c=ghCfg(),i=c.path.lastIndexOf("/");return i>=0?c.path.slice(0,i+1):""};
 const ktnhToday=()=>{const d=new Date();return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`};
 const KTNH_WAIT=["Chờ thanh toán","KTNH xác nhận"]; // lọc mặc định “Đang chờ”
 function ktnhApplyData(o){if(!o||!o.buf)return false;try{const j=JSON.parse(new TextDecoder().decode(o.buf));ktnhS.items=j.items||[];ktnhS.synced=j.synced||null;ktnhS.sha=o.sha||o.etag||null;return true}catch(e){return false}}
-function ktnhLoadLocal(){const m=store.get(KTNH_MAN_KEY);if(m&&Array.isArray(m.manual)){ktnhS.manual=m.manual;}if(m)ktnhS.autoN=Math.max(ktnhS.autoN||0,+m.auto||0);const t=store.get(KTNH_KEY);if(t&&typeof t==="object")ktnhS.ticks=t}
-function ktnhSaveLocal(){store.set(KTNH_MAN_KEY,{manual:ktnhS.manual,auto:ktnhS.autoN||0});store.set(KTNH_KEY,ktnhS.ticks)}
+function ktnhLoadLocal(){const m=store.get(KTNH_MAN_KEY);if(m&&Array.isArray(m.manual)){ktnhS.manual=m.manual;}if(m&&m.gone&&typeof m.gone==="object")ktnhS.gone=m.gone;if(m)ktnhS.autoN=Math.max(ktnhS.autoN||0,+m.auto||0);const t=store.get(KTNH_KEY);if(t&&typeof t==="object")ktnhS.ticks=t}
+function ktnhSaveLocal(){store.set(KTNH_MAN_KEY,{manual:ktnhS.manual,gone:ktnhS.gone,auto:ktnhS.autoN||0});store.set(KTNH_KEY,ktnhS.ticks)}
+/* Gộp dữ liệu tự nhập/tick giữa các máy theo thời gian sửa cuối (u): bản mới hơn thắng; xóa dòng / bỏ tick ghi vào "gone" (id -> thời điểm) để máy khác cũng xóa theo, không bị “sống lại”. */
+document.addEventListener("visibilitychange",()=>{ // quay lại tab trình duyệt khi đang mở bảng KTNH/báo cáo: lấy thay đổi mới từ máy khác
+  if(document.visibilityState==="visible"&&(document.getElementById("ktnhModal")||document.getElementById("finModal"))&&typeof ktnhFill==="function")ktnhFetchRemote().then(()=>{if(typeof ktnhFill==="function")ktnhFill()}).catch(()=>{});
+});
+function ktnhMerge(j){
+  let ch=false;const g=ktnhS.gone;
+  for(const [k,v] of Object.entries(j.gone||{}))if((+v||0)>(+g[k]||0)){g[k]=+v;ch=true}
+  const byId=new Map(ktnhS.manual.map(x=>[x.id,x]));
+  for(const x of j.manual||[]){const l=byId.get(x.id);if(!l){ktnhS.manual.push(x);ch=true}else if((+x.u||0)>(+l.u||0)){Object.assign(l,x);ch=true}}
+  for(const [k,v] of Object.entries(j.ticks||{})){const l=ktnhS.ticks[k];if(!l||(+v.u||0)>(+l.u||0)){if(!l||JSON.stringify(l)!==JSON.stringify(v))ch=true;ktnhS.ticks[k]=v}}
+  const keepM=ktnhS.manual.filter(x=>!((+g[x.id]||0)>(+x.u||0)));if(keepM.length!==ktnhS.manual.length){ktnhS.manual=keepM;ch=true}
+  for(const k of Object.keys(ktnhS.ticks))if((+g[k]||0)>(+ktnhS.ticks[k].u||0)){delete ktnhS.ticks[k];ch=true}
+  ktnhS.autoN=Math.max(ktnhS.autoN||0,+j.auto||0);
+  return ch;
+}
+const ktnhGone=k=>{ktnhS.gone[k]=Date.now()}; // đánh dấu đã xóa/bỏ tick
+const ktnhTick=(k,o)=>{ktnhS.ticks[k]=Object.assign({},o,{u:Date.now()});delete ktnhS.gone[k]};
 async function ktnhFetchRemote(){ // dữ liệu PAY (cache IndexedDB + ETag) và file tự nhập
   if(!ghReady())return {};
   const out={};
   try{const d=await ghFetchPath(ktnhDir()+"pay-ktnh.json","ktnh:data");if(d&&ktnhApplyData(d))out.data=true}catch(e){out.err=e.message}
   try{const m=await ghFetchPath(ktnhDir()+"pay-ktnh-manual.json","ktnh:man");
     if(m&&m.buf){const j=JSON.parse(new TextDecoder().decode(m.buf));ktnhS.manSha=m.sha||null;
-      const ids=new Set(ktnhS.manual.map(x=>x.id));let ch=false;ktnhS.autoN=Math.max(ktnhS.autoN||0,+j.auto||0); // gộp: dòng tự nhập chỉ có ở git thì lấy về, tick ở git bổ sung cho tick trên máy này
-      for(const x of j.manual||[])if(!ids.has(x.id)){ktnhS.manual.push(x);ch=true}
-      for(const [k,v] of Object.entries(j.ticks||{}))if(!ktnhS.ticks[k]&&!(ktnhS.untick||{})[k]){ktnhS.ticks[k]=v;ch=true}
-      if(ch)ktnhSaveLocal()}}catch(e){out.err=out.err||e.message}
+      if(ktnhMerge(j))ktnhSaveLocal();
+      const mine=JSON.stringify({manual:ktnhS.manual,ticks:ktnhS.ticks,gone:ktnhS.gone});
+      if(ghReady()&&JSON.stringify({manual:j.manual||[],ticks:j.ticks||{},gone:j.gone||{}})!==mine)ktnhQueueSave()}}catch(e){out.err=out.err||e.message}
   return out;
 }
 function ktnhQueueSave(){ // lưu tự nhập + tick lên git (gộp nhiều thao tác liên tiếp)
   ktnhSaveLocal();if(!ghReady())return;clearTimeout(ktnhS.saveT);
   ktnhS.saveT=setTimeout(async()=>{
     if(ktnhS.saving){ktnhQueueSave();return}ktnhS.saving=true;
-    try{await ghPutPath(ktnhDir()+"pay-ktnh-manual.json",new TextEncoder().encode(JSON.stringify({manual:ktnhS.manual,ticks:ktnhS.ticks,auto:ktnhS.autoN||0},null,0)),"Dashboard: lưu dòng tự nhập & tick PAY KTNH");ktnhS.untick={}}
+    try{
+      try{const m=await ghFetchPath(ktnhDir()+"pay-ktnh-manual.json","ktnh:man");if(m&&m.buf&&ktnhMerge(JSON.parse(new TextDecoder().decode(m.buf))))ktnhSaveLocal()}catch(e){} // gộp bản mới nhất trên git trước khi ghi để không đè thay đổi của máy khác
+      await ghPutPath(ktnhDir()+"pay-ktnh-manual.json",new TextEncoder().encode(JSON.stringify({manual:ktnhS.manual,ticks:ktnhS.ticks,gone:ktnhS.gone,auto:ktnhS.autoN||0},null,0)),"Dashboard: lưu dòng tự nhập & tick PAY KTNH");
+      if(typeof ktnhFill==="function"&&(document.getElementById("ktnhModal")||document.getElementById("finModal")))ktnhFill()}
     catch(e){toast("Chưa lưu được dữ liệu KTNH lên GitHub: "+e.message+" (đã lưu trên máy này).",true)}
     finally{ktnhS.saving=false}
   },2500);
@@ -6344,9 +6363,9 @@ async function openKtnh(){
     m.querySelector("#kInfo").textContent=`${L.length}/${all.length} phiếu · đã chọn ${sel.length} · tổng ${fmtN(sum)} đ`;bar();
     const tb=m.querySelector("#kTbl"),V=L.slice(0,ktnhSt.shown),dd=s=>{const x=String(s||"");return /^\d{4}-\d\d-\d\d/.test(x)?x.slice(0,10).split("-").reverse().join("/"):x};
     tb.innerHTML=`<thead><tr><th title="Tick = đã nhận đề nghị thanh toán (ĐNTT); ngày tick là Ngày nhận chứng từ">Đã nhận ĐNTT</th><th>Số PAY</th><th>Người thụ hưởng (NCC)</th><th class="num">Số tiền</th><th>Mã TK nguồn</th><th>Trạng thái</th><th>Ngày lập</th><th>Mã CV</th><th>Ngày nhận chứng từ</th></tr></thead><tbody>`+(V.length?V.map(x=>`<tr data-k="${esc(x.id)}"><td><input type="checkbox" data-kc="${esc(x.id)}" ${t[x.id]?"checked":""}></td><td><b>${esc(x.no||"—")}</b>${x.cur&&x.cur!==x.no?`<div class="sub" title="Số chứng từ hiện tại trên Odoo">${esc(x.cur)}</div>`:""}${x.man?` <span class="chip" style="--c:#7c3aed">tự nhập</span>`:""}</td><td>${esc(x.ncc)}${x.note?`<div class="sub">${esc(x.note)}</div>`:""}</td><td class="num">${fmtN(x.amt)}</td><td><span class="chip" style="--c:#2563eb" title="${esc(x.co)}">${esc(x.code||"?")}</span></td><td>${esc(x.st)}</td><td>${esc(dd(x.dt))}</td><td><input data-kcv="${esc(x.id)}" value="${esc((t[x.id]||{}).cv||"")}" ${t[x.id]?"":"disabled"} style="width:90px" placeholder="Mã CV"></td><td>${t[x.id]?esc(dd(t[x.id].d)):""}${x.man?` <button class="btn sm" data-kdel="${esc(x.id)}" title="Xóa dòng tự nhập">🗑</button>`:""}</td></tr>`).join(""):`<tr><td colspan="9" class="sub">${all.length?"Không có phiếu khớp bộ lọc.":"Chưa có dữ liệu. Bấm “🔄 Đồng bộ PAY”."}</td></tr>`)+"</tbody>"+(L.length>V.length?`<tfoot><tr><td colspan="9"><button class="btn" id="kMore">Hiện thêm (${L.length-V.length})</button></td></tr></tfoot>`:"");
-    tb.querySelectorAll("[data-kc]").forEach(c=>c.onchange=()=>{const k=c.dataset.kc;if(c.checked)ktnhS.ticks[k]={d:ktnhToday(),cv:(ktnhS.ticks[k]||{}).cv||""};else{delete ktnhS.ticks[k];(ktnhS.untick=ktnhS.untick||{})[k]=1}save();fill()});
-    tb.querySelectorAll("[data-kcv]").forEach(i=>i.onchange=()=>{const k=i.dataset.kcv;if(ktnhS.ticks[k]){ktnhS.ticks[k].cv=i.value.trim();save()}});
-    tb.querySelectorAll("[data-kdel]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();if(!confirm("Xóa dòng tự nhập này?"))return;const k=b.dataset.kdel;ktnhS.manual=ktnhS.manual.filter(x=>x.id!==k);delete ktnhS.ticks[k];save();fillFilters();fill()});
+    tb.querySelectorAll("[data-kc]").forEach(c=>c.onchange=()=>{const k=c.dataset.kc;if(c.checked)ktnhTick(k,{d:ktnhToday(),cv:(ktnhS.ticks[k]||{}).cv||""});else{delete ktnhS.ticks[k];ktnhGone(k)}save();fill()});
+    tb.querySelectorAll("[data-kcv]").forEach(i=>i.onchange=()=>{const k=i.dataset.kcv;if(ktnhS.ticks[k]){ktnhS.ticks[k].cv=i.value.trim();ktnhS.ticks[k].u=Date.now();save()}});
+    tb.querySelectorAll("[data-kdel]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();if(!confirm("Xóa dòng tự nhập này?"))return;const k=b.dataset.kdel;ktnhS.manual=ktnhS.manual.filter(x=>x.id!==k);delete ktnhS.ticks[k];ktnhGone(k);save();fillFilters();fill()});
     tb.querySelectorAll("tr[data-k]").forEach(r=>r.onclick=e=>{if(e.target.closest("input,button"))return;const c=r.querySelector("[data-kc]");c.checked=!c.checked;c.onchange()});
     const mo=tb.querySelector("#kMore");if(mo)mo.onclick=()=>{ktnhSt.shown+=300;fill()};
     dupUpdate();
@@ -6361,12 +6380,12 @@ async function openKtnh(){
     box.innerHTML=`<div style="display:flex;align-items:center;gap:8px"><b style="color:var(--bad)">⚠ Đang trùng số PAY/BNK</b><span class="sub">Chọn dòng cần xóa. Dòng “Odoo” do đồng bộ tạo ra nên không xóa tại đây.</span><span style="flex:1"></span><button class="btn sm" id="kDupX">✕ Đóng</button></div>`+
       D.map(([k,l])=>`<div style="margin-top:8px"><div class="sub">Số <b>${esc(k)}</b> xuất hiện ${l.length} lần:</div>`+l.map(x=>`<div style="display:flex;gap:10px;align-items:center;padding:4px 0;border-top:1px solid var(--line)"><span style="flex:1"><b>${esc(x.no||"—")}</b> · ${esc(x.ncc)} · ${fmtN(x.amt)} đ · ${esc(dt(x.dt))} · ${x.man?'<span class="chip" style="--c:#7c3aed">tự nhập</span>':'<span class="chip" style="--c:#2563eb">Odoo</span> '+esc(x.st)}</span>${x.man?`<button class="btn sm" data-dupdel="${esc(x.id)}" style="color:var(--bad)">🗑 Xóa dòng này</button>`:'<span class="sub">không xóa được</span>'}</div>`).join("")+`</div>`).join("");
     box.querySelector("#kDupX").onclick=()=>{ktnhSt.dupOpen=false;dupUpdate()};
-    box.querySelectorAll("[data-dupdel]").forEach(b=>b.onclick=()=>{const k=b.dataset.dupdel,x=ktnhS.manual.find(y=>y.id===k);if(!x||!confirm(`Xóa dòng tự nhập ${x.pay||""} · ${x.ncc} · ${fmtN(+x.amt||0)} đ?`))return;ktnhS.manual=ktnhS.manual.filter(y=>y.id!==k);delete ktnhS.ticks[k];save();fillFilters();fill()});
+    box.querySelectorAll("[data-dupdel]").forEach(b=>b.onclick=()=>{const k=b.dataset.dupdel,x=ktnhS.manual.find(y=>y.id===k);if(!x||!confirm(`Xóa dòng tự nhập ${x.pay||""} · ${x.ncc} · ${fmtN(+x.amt||0)} đ?`))return;ktnhS.manual=ktnhS.manual.filter(y=>y.id!==k);delete ktnhS.ticks[k];ktnhGone(k);save();fillFilters();fill()});
   }
   m.querySelector("#kDupBtn").onclick=()=>{ktnhSt.dupOpen=!ktnhSt.dupOpen;dupUpdate()};
   ktnhFill=()=>{fillFilters();fill()};
-  m.querySelector("#kAll").onclick=()=>{for(const x of shown())if(!ktnhS.ticks[x.id])ktnhS.ticks[x.id]={d:ktnhToday(),cv:""};save();fill()};
-  m.querySelector("#kNone").onclick=()=>{if(!Object.keys(ktnhS.ticks).length)return;if(!confirm("Bỏ chọn tất cả phiếu đã tick?"))return;ktnhS.untick=Object.fromEntries(Object.keys(ktnhS.ticks).map(k=>[k,1]));ktnhS.ticks={};save();fill()};
+  m.querySelector("#kAll").onclick=()=>{for(const x of shown())if(!ktnhS.ticks[x.id])ktnhTick(x.id,{d:ktnhToday(),cv:""});save();fill()};
+  m.querySelector("#kNone").onclick=()=>{if(!Object.keys(ktnhS.ticks).length)return;if(!confirm("Bỏ chọn tất cả phiếu đã tick?"))return;Object.keys(ktnhS.ticks).forEach(ktnhGone);ktnhS.ticks={};save();fill()};
   m.querySelector("#kSync").onclick=()=>ktnhSync(m.querySelector("#kFull").checked);
   m.querySelector("#kAdd").onclick=()=>{
     const f=m.querySelector("#kForm");if(!f.hidden){f.hidden=true;return}f.hidden=false;
@@ -6380,8 +6399,8 @@ async function openKtnh(){
       if(!ncc||!amt){toast("Nhập người thụ hưởng và số tiền.",true);return}
       const id="m-"+Date.now().toString(36);let pay=String(f.querySelector("#fP").value).trim(),cv=f.querySelector("#fV").value.trim();
       if(!pay||!cv){const au=ktnhAutoNext();if(!pay)pay=au;if(!cv)cv=au;toast("Bỏ trống số PAY/BNK hoặc Mã CV nên tự điền mã "+au)} // Auto_000001, tăng dần
-      ktnhS.manual.push({id,ncc,amt,code:KC(f.querySelector("#fC").value==="__new"?f.querySelector("#fCn").value:f.querySelector("#fC").value),pay:pay,d:f.querySelector("#fD").value||ktnhToday()});
-      ktnhS.ticks[id]={d:f.querySelector("#fD").value||ktnhToday(),cv}; // dòng tự nhập mặc định đã tick để xuất
+      ktnhS.manual.push({id,ncc,amt,code:KC(f.querySelector("#fC").value==="__new"?f.querySelector("#fCn").value:f.querySelector("#fC").value),pay:pay,d:f.querySelector("#fD").value||ktnhToday(),u:Date.now()});
+      ktnhTick(id,{d:f.querySelector("#fD").value||ktnhToday(),cv}); // dòng tự nhập mặc định đã tick để xuất
       if(ktnhDups().some(([k,l])=>l.some(x=>x.id===id))){ktnhSt.dupOpen=true;toast("Số PAY/BNK này đang trùng với dòng đã có. Chọn dòng cần xóa ở khung cảnh báo.",true)}
       save();f.hidden=true;ktnhSt.stt="";ktnhSt.q="";m.querySelector("#kQ").value="";fillFilters();fill();toast("Đã thêm dòng tự nhập"+(ghReady()?" (đang lưu lên GitHub)":" (chỉ lưu trên máy này)"));
     };
