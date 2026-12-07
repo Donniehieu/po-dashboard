@@ -2148,7 +2148,7 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
     <button class="btn sm" id="btnPushCloud" hidden title="Đẩy file đang mở lên cloud riêng của bạn (Google Drive qua Apps Script)">☁ Đẩy lên cloud riêng</button>
   </div></div></div>
   <div class="tgrp" id="grpSync"><button type="button" class="gt" aria-expanded="false" aria-haspopup="true">Đồng bộ Odoo thủ công <i>▾</i></button><div class="gb" role="group" aria-label="Đồng bộ Odoo thủ công"><div class="gh"><b>Đồng bộ Odoo thủ công</b><button type="button" class="gx" aria-label="Đóng">✕</button></div><div class="gl2">
-    <div style="display:flex;gap:4px;flex-wrap:wrap" id="pinTabs"><button type="button" class="btn sm on" data-pt="sync">🔄 Đồng bộ</button><button type="button" class="btn sm" data-pt="enter">🔑 Nhập mã PIN</button><button type="button" class="btn sm" data-pt="change">♻ Đổi mã PIN</button><button type="button" class="btn sm" data-pt="views" id="ptViews">👁 Tab cho người xem</button></div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap" id="pinTabs"><button type="button" class="btn sm on" data-pt="sync">🔄 Đồng bộ</button><button type="button" class="btn sm" data-pt="enter">🔑 Nhập mã PIN</button><button type="button" class="btn sm" data-pt="change">♻ Đổi mã PIN</button><button type="button" class="btn sm" data-pt="views" id="ptViews">👁 Tab cho người xem</button><button type="button" class="btn sm" data-pt="machines">🖥 Máy truy cập</button></div>
     <div data-pp="sync" style="display:flex;flex-direction:column;gap:6px">
     <button class="btn sm" id="btnSync" hidden title="Yêu cầu GitHub chạy đồng bộ từ Odoo ngay">🔄 Đồng bộ Odoo</button>
     <button class="btn sm" id="btnRefresh" hidden>↻ Tải lại</button>
@@ -2161,7 +2161,11 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
     <div data-pp="views" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub" id="vtInfo"></div>
       <div id="vtList" style="display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto"></div>
       <div style="display:flex;gap:4px;flex-wrap:wrap"><button type="button" class="btn sm" id="vtAll">Chọn tất cả</button><button type="button" class="btn sm" id="vtNone">Bỏ chọn tất cả</button></div>
-      <button type="button" class="btn sm primary" id="vtSave">💾 Lưu tab cho người xem</button></div>
+      <button type="button" class="btn sm primary" id="vtSave">💾 Lưu tab cho người xem</button>
+      <button type="button" class="btn sm" id="vtLink" title="Tạo link chế độ xem theo các ô đang chọn (cả tab nhỏ) và sao chép vào clipboard">🔗 Tạo link theo cấu hình &amp; sao chép</button></div>
+    <div data-pp="machines" hidden style="display:none;flex-direction:column;gap:6px"><div class="sub">Tên máy này (hiện trong danh sách máy và trong Lịch sử thao tác):</div>
+      <div style="display:flex;gap:4px"><input type="text" id="machName" maxlength="40" placeholder="VD: Máy kế toán 1" style="flex:1" autocomplete="off"><button type="button" class="btn sm primary" id="machSave">💾 Lưu tên</button></div>
+      <div id="machBox" style="max-height:300px;overflow:auto"></div><button type="button" class="btn sm" id="machReload">↻ Tải lại danh sách</button></div>
     <div data-pp="change" hidden style="display:none;flex-direction:column;gap:6px"><form autocomplete="off" onsubmit="return false" style="display:contents"><div class="sub" id="pinChInfo"></div>
       <input type="text" id="pinOld" class="pinfield" readonly onfocus="this.removeAttribute('readonly')" placeholder="Mã PIN cũ" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinold" style="width:100%">
       <input type="text" id="pinNew" class="pinfield" readonly onfocus="this.removeAttribute('readonly')" placeholder="Mã PIN mới (từ 4 ký tự)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" name="x-pinnew" style="width:100%">
@@ -2237,16 +2241,41 @@ const LINK_VIEW=new URLSearchParams(location.search).get("mode")==="view";
 const pinLocked=()=>store.get(PIN_K.lock)===true;
 let EDIT=!LINK_VIEW&&!pinLocked()&&store.get(PIN_K.ok)===true;
 const viewOnly=()=>!EDIT;
-const PIN_FILES=/(^|\/)(pay-ktnh(-manual)?\.json|pin\.json|PIN-moi\.txt)$/; // file được ghi khi đang ở chế độ xem: dữ liệu KTNH và mã PIN
+const PIN_FILES=/(^|\/)(pay-ktnh(-manual)?\.json|pin\.json|PIN-moi\.txt|machines\/[\w-]+\.json)$/; // file được ghi khi đang ở chế độ xem: dữ liệu KTNH và mã PIN
 const VIEW_MSG="Đang ở chế độ chỉ xem. Cần nhập mã PIN để sửa.";
 /* Tab người xem được thấy: người có PIN cấu hình ở panel “👁 Tab cho người xem”, lưu trong file view-tabs.json trên GitHub (cùng thư mục file dữ liệu); máy ở chế độ xem chỉ thấy các tab đó. null = thấy tất cả.
    Khóa tab: overview, today, po360, report, duett, suppliers, notif, history, clock, nsload hoặc "s:<tên sheet viết thường>". */
 const VT_PATH=()=>ktnhDir()+"view-tabs.json";
-let VIEW_TABS=(()=>{const v=store.get("qlcv:viewtabs");return Array.isArray(v)&&v.length?v:null})();
+/* Link cấu hình: ?mode=view&vt=<các khóa tab, cách nhau dấu phẩy>&open=ktnh|ftc. vt thay cho cấu hình lưu trên GitHub (chỉ trong lần mở link); “x:ktnh” / “x:ftc” = ẩn nút nhỏ tương ứng trong tab Phiếu thanh toán; open = tự mở tab nhỏ đó. */
+const SUBTABS=[["ktnh","📤 Xuất cho KTNH"],["ftc","📊 Báo cáo PAY (Tài chính)"]];
+const LINK_VT=(()=>{const v=new URLSearchParams(location.search).get("vt");const a=v?v.split(",").map(s=>s.trim()).filter(Boolean):[];return a.length?a:null})();
+let LINK_OPEN=new URLSearchParams(location.search).get("open");
+let VIEW_TABS=LINK_VT||(()=>{const v=store.get("qlcv:viewtabs");return Array.isArray(v)&&v.length?v:null})();
+const subAllowed=k=>EDIT||!VIEW_TABS||!VIEW_TABS.includes("x:"+k);
+function linkOpenRun(){ // mở link có open=...: vào tab Phiếu thanh toán rồi mở tab nhỏ
+  const k=LINK_OPEN;if(!k||!state.sheets.length)return;LINK_OPEN=null;
+  const si=state.sheets.findIndex(s=>s.pay);if(si<0||!subAllowed(k)||!tabAllowed(si))return;
+  goSheet(si);setTimeout(()=>{if(k==="ktnh")openKtnh();else if(k==="ftc")openFinRep()},300);
+}
+function vtLink(){ // tạo link theo các ô đang tick trong panel cấu hình
+  const ks=[...document.querySelectorAll("[data-vt]")].filter(c=>c.checked).map(c=>c.dataset.vt),all=document.querySelectorAll("[data-vt]").length;
+  const hid=[...document.querySelectorAll("[data-vs]")].filter(c=>!c.checked).map(c=>"x:"+c.dataset.vs);
+  const p=new URLSearchParams({mode:"view"});
+  if(ks.length&&(ks.length<all||hid.length))p.set("vt",[...ks,...hid].join(","));
+  const on=[...document.querySelectorAll("[data-vs]")].filter(c=>c.checked).map(c=>c.dataset.vs);
+  if(on.length===1&&ks.includes("s:phiếu thanh toán"))p.set("open",on[0]); // chỉ tick 1 tab nhỏ: link mở thẳng tab đó; tick cả 2: người xem thấy cả 2 nút
+  return location.origin+location.pathname+"?"+p;
+}
+async function vtCopy(){
+  if(!document.querySelectorAll("[data-vt]:checked").length)return toast("Chọn ít nhất một tab.",true);
+  const u=vtLink();
+  try{await navigator.clipboard.writeText(u);toast("Đã sao chép link: "+u)}
+  catch(e){prompt("Sao chép link này (Ctrl+C):",u)}
+}
 const tabKeyOf=a=>typeof a==="number"?(state.sheets[a]?"s:"+norm(state.sheets[a].name):""):(a==="priority"?"today":String(a));
 const tabAllowed=a=>!VIEW_TABS||EDIT||VIEW_TABS.includes(tabKeyOf(a));
 async function viewTabsLoad(){
-  if(!ghReady())return;
+  if(!ghReady()||LINK_VT)return;
   try{const c=ghCfg(),r=await fetch(ghUrl(c,"contents/"+VT_PATH().split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:ghHead(c),cache:"no-store"});
     let v=null;if(r.ok){const j=await r.json(),o=JSON.parse(new TextDecoder().decode(b64ToBuf(j.content)));if(Array.isArray(o.tabs)&&o.tabs.length)v=o.tabs}else if(r.status!==404)return;
     if(JSON.stringify(v)!==JSON.stringify(VIEW_TABS)){VIEW_TABS=v;store.set("qlcv:viewtabs",v);if(state.sheets.length){renderTabs();render()}}
@@ -2255,13 +2284,55 @@ async function viewTabsLoad(){
 function vtPanel(){ // danh sách tab để người có PIN chọn tab cho người xem
   const L=vtAllTabs(),cur=VIEW_TABS,info=$("#vtInfo"),box=$("#vtList");if(!box)return;
   if(info)info.textContent=EDIT?"Chọn các tab mà người chỉ xem được thấy. Người xem vẫn chỉ sửa được phần Xuất cho KTNH (nằm ở tab Phiếu thanh toán). Bạn (có PIN) luôn thấy tất cả.":"Cần nhập mã PIN (chế độ sửa) để cấu hình.";
-  box.innerHTML=L.map(([k,n])=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-vt="${esc(k)}" ${!cur||cur.includes(k)?"checked":""} ${EDIT?"":"disabled"}> ${esc(n)}</label>`).join("");
-  ["vtAll","vtNone","vtSave"].forEach(i=>{const b=$("#"+i);if(b)b.disabled=!EDIT});
+  box.innerHTML=L.map(([k,n])=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-vt="${esc(k)}" ${!cur||cur.includes(k)?"checked":""} ${EDIT?"":"disabled"}> ${esc(n)}</label>`).join("")
+    +`<div class="sub" style="margin-top:8px;font-weight:700">Tab nhỏ trong tab Phiếu thanh toán</div>`
+    +SUBTABS.map(([k,n])=>`<div style="display:flex;gap:6px;align-items:center"><label style="display:flex;gap:6px;align-items:center;flex:1"><input type="checkbox" data-vs="${k}" ${!cur||!cur.includes("x:"+k)?"checked":""} ${EDIT?"":"disabled"}> ${esc(n)}</label></div>`).join("");
+  ["vtAll","vtNone","vtSave","vtLink"].forEach(i=>{const b=$("#"+i);if(b)b.disabled=!EDIT});
 }
 function vtAllTabs(){
   const L=[["overview","Tổng quan"],["today","Việc hôm nay"],["duett","Đến hạn TT"],["suppliers","Nhà cung cấp"],["po360","PO 360°"],["report","Báo cáo công việc"],["notif","Thông báo"],["history","Lịch sử"],["clock","Đồng hồ"],["ctien","Chuyển tiền"],["nsload","Netsuite Data"]];
   state.sheets.forEach(sh=>{if(!sh.ext)L.push(["s:"+norm(sh.name),sh.name])});
   return L;
+}
+/* ===== Máy truy cập: mỗi máy/trình duyệt tự ghi 1 file nhỏ <thư mục dữ liệu>/machines/<mã máy>.json (tên, lần đầu vào, lần cuối, chế độ) mỗi ~3 phút khi đang mở trang.
+   Panel “🖥 Máy truy cập” đọc cả thư mục để biết máy nào đang mở (lần cuối trong 6 phút), vào lần đầu lúc nào; tên máy do từng máy tự đặt và được ghi kèm vào Lịch sử thao tác. ===== */
+const MACH_K="qlcv:machine",MACH_ON_MS=6*60*1000,MACH_BEAT_MS=3*60*1000;
+const MACH=(()=>{let m=store.get(MACH_K);if(!m||!m.id){m={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),name:"",first:new Date().toISOString()};store.set(MACH_K,m)}return m})();
+const machName=()=>MACH.name||("Máy "+MACH.id.slice(-4));
+const machPath=id=>ktnhDir()+"machines/"+id+".json";
+let machBusy=false,machLast=0;
+function machDevice(){const u=navigator.userAgent,os=/Windows/.test(u)?"Windows":/Android/.test(u)?"Android":/iPhone|iPad/.test(u)?"iOS":/Mac/.test(u)?"macOS":/Linux/.test(u)?"Linux":"?",br=/Edg\//.test(u)?"Edge":/Chrome\//.test(u)?"Chrome":/Firefox\//.test(u)?"Firefox":/Safari\//.test(u)?"Safari":"?";return os+" · "+br}
+async function machBeat(force){
+  if(!ghReady()||machBusy)return;
+  if(!force&&(document.hidden||Date.now()-machLast<MACH_BEAT_MS-1000))return;
+  machBusy=true;
+  try{
+    const o={id:MACH.id,name:MACH.name,first:MACH.first,last:new Date().toISOString(),mode:EDIT?"sửa":"xem",dev:machDevice()};
+    await ghPutPath(machPath(MACH.id),new TextEncoder().encode(JSON.stringify(o)),"Dashboard: máy truy cập "+machName());
+    machLast=Date.now();
+  }catch(e){console.warn("Máy truy cập:",e.message)}
+  machBusy=false;
+}
+async function machLoad(){
+  if(!ghReady())throw new Error("Chưa kết nối GitHub nên chưa xem được danh sách máy.");
+  const c=ghCfg(),r=await fetch(ghUrl(c,"contents/"+(ktnhDir()+"machines").split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:ghHead(c),cache:"no-store"});
+  if(r.status===404)return [];
+  if(!r.ok)throw new Error("GitHub trả lỗi "+r.status);
+  const files=(await r.json()).filter(f=>/\.json$/i.test(f.name));
+  const out=await Promise.all(files.map(async f=>{try{const j=await (await fetch(f.url,{headers:ghHead(c),cache:"no-store"})).json();return JSON.parse(new TextDecoder().decode(b64ToBuf(j.content)))}catch(e){return null}}));
+  return out.filter(Boolean);
+}
+async function machPanel(){
+  const box=$("#machBox"),inp=$("#machName");if(!box)return;
+  inp.value=MACH.name;box.innerHTML=`<div class="sub">Đang đọc danh sách máy…</div>`;
+  let list;try{list=await machLoad()}catch(e){box.innerHTML=`<div class="sub" style="color:var(--bad)">${esc(e.message)}</div>`;return}
+  const now=Date.now(),fmt=t=>{const d=new Date(t);return isNaN(d)?"":`${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`};
+  list.sort((a,b)=>String(b.last||"").localeCompare(String(a.last||"")));
+  const on=x=>now-new Date(x.last)<MACH_ON_MS;
+  box.innerHTML=`<div class="sub"><b>${list.filter(on).length}</b> máy đang mở / ${list.length} máy đã vào</div>`
+    +`<div class="tablewrap" style="max-height:260px"><table><thead><tr><th>Máy</th><th>Lần đầu vào</th><th>Lần cuối</th></tr></thead><tbody>`
+    +list.map(x=>`<tr><td>${on(x)?"🟢":"⚪"} <b>${esc(x.name||"Máy "+String(x.id).slice(-4))}</b>${x.id===MACH.id?" <span class='sub'>(máy này)</span>":""}<div class="sub">${esc(x.mode==="sửa"?"chế độ sửa":"chế độ xem")} · ${esc(x.dev||"")}</div></td><td>${fmt(x.first)}</td><td>${fmt(x.last)}</td></tr>`).join("")
+    +`</tbody></table></div>`;
 }
 
 /* ============ Đọc .xlsx (không cần thư viện ngoài) ============ */
@@ -3113,6 +3184,7 @@ async function loadBuffer(buf,name,opts={}){
     renderTabs();render();updateChrome();notifyDaily();if(view)restoreView(view);
     if(state.rptCmp){state.rptCmp=false;clearTimeout(state._rptCmpT);setTimeout(()=>{if(state.active==="report")rptCompareDialog()},500)}
     try{applyRemindLog()}catch(e){console.error(e)}
+    try{linkOpenRun()}catch(e){console.error(e)}
     ctBoot().catch(e=>console.error(e)); // bảng Chuyển tiền đã lưu trên máy: note “Đã có UNC” cho phiếu thanh toán
     if(opts.boot)return; // lần mở nhanh từ bản lưu trong máy: bỏ các việc cần mạng/ghi dữ liệu, lần tải thật từ GitHub ngay sau đó sẽ làm
     const a1=nccAddMissing()+bankAddMissing(),a2=nccEnforceAll(true);
@@ -3230,7 +3302,7 @@ async function pinCheckStored(){ // PIN đã đổi ở máy khác thì máy nà
   try{const d=await pinLoad();if(d&&d.h!==store.get(PIN_K.ver)){setMode(false);toast("Mã PIN đã được đổi, hãy nhập lại để sửa dữ liệu.",true)}}catch(e){}
 }
 (function(){
-  const sw=k=>{document.querySelectorAll("#pinTabs [data-pt]").forEach(b=>b.classList.toggle("on",b.dataset.pt===k));document.querySelectorAll("[data-pp]").forEach(d=>{const on=d.dataset.pp===k;d.hidden=!on;d.style.display=on?"flex":"none"});pinInfo();if(k==="views")vtPanel()};
+  const sw=k=>{document.querySelectorAll("#pinTabs [data-pt]").forEach(b=>b.classList.toggle("on",b.dataset.pt===k));document.querySelectorAll("[data-pp]").forEach(d=>{const on=d.dataset.pp===k;d.hidden=!on;d.style.display=on?"flex":"none"});pinInfo();if(k==="views")vtPanel();if(k==="machines")machPanel()};
   document.querySelectorAll("#pinTabs [data-pt]").forEach(b=>b.onclick=()=>sw(b.dataset.pt));
   $("#pinGo").onclick=async()=>{
     if(pinLocked())return toast("Máy này đã bị khóa ở chế độ chỉ xem.",true);
@@ -3262,13 +3334,18 @@ async function pinCheckStored(){ // PIN đã đổi ở máy khác thì máy nà
       $("#pinOld").value=$("#pinNew").value="";$("#pinRes").innerHTML=`Mã PIN mới: <b style="font-size:16px;user-select:all">${np}</b><br>Đã lưu mã mới lên git.`;toast("Mã PIN đã được cập nhật ✔ (đã lưu lên git)")}catch(e){toast(e.message,true)}
   };
   setMode(EDIT,null,true);pinInfo();setTimeout(pinCheckStored,1500);setTimeout(viewTabsLoad,1200);
-  $("#vtAll").onclick=()=>document.querySelectorAll("[data-vt]").forEach(c=>c.checked=true);
-  $("#vtNone").onclick=()=>document.querySelectorAll("[data-vt]").forEach(c=>c.checked=false);
+  $("#vtAll").onclick=()=>document.querySelectorAll("[data-vt],[data-vs]").forEach(c=>c.checked=true);
+  $("#vtNone").onclick=()=>document.querySelectorAll("[data-vt],[data-vs]").forEach(c=>c.checked=false);
+  $("#vtLink").onclick=()=>vtCopy();
+  $("#machSave").onclick=async()=>{MACH.name=$("#machName").value.trim().slice(0,40);store.set(MACH_K,MACH);await machBeat(true);toast("Đã lưu tên máy: "+machName());machPanel()};
+  $("#machReload").onclick=()=>machPanel();
+  setTimeout(()=>machBeat(true),3000);setInterval(()=>machBeat(),60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)machBeat()});
   $("#vtSave").onclick=async()=>{
     if(!EDIT)return toast(VIEW_MSG,true);
     const ks=[...document.querySelectorAll("[data-vt]")].filter(c=>c.checked).map(c=>c.dataset.vt),all=document.querySelectorAll("[data-vt]").length;
     if(!ks.length)return toast("Chọn ít nhất một tab cho người xem.",true);
-    const v=ks.length===all?null:ks;
+    const hid=[...document.querySelectorAll("[data-vs]")].filter(c=>!c.checked).map(c=>"x:"+c.dataset.vs);
+    const v=ks.length===all&&!hid.length?null:[...ks,...hid];
     try{await ghPutPath(VT_PATH(),new TextEncoder().encode(JSON.stringify({tabs:v,t:new Date().toLocaleString("vi-VN")},null,1)),"Dashboard: cấu hình tab cho người xem");
       VIEW_TABS=v;store.set("qlcv:viewtabs",v);toast(v?`Đã lưu: người xem thấy ${ks.length} tab.`:"Đã lưu: người xem thấy tất cả các tab.")}catch(e){toast("Không lưu được: "+e.message,true)}};
 })();
@@ -3588,6 +3665,7 @@ function makeHistory(edits,dels){
 }
 function recordHistory(list){
   if(!list.length)return;
+  list.forEach(e=>{if(!e.by)e.by=machName()}); // tên máy thực hiện
   state.history=[...list,...state.history].slice(0,5000);
   store.set(histKey(),state.history.slice(0,800));
   if(state.src==="github"&&ghReady()){state.histQ.push(...list);store.set(histQKey(),state.histQ)} // file mở từ máy: lịch sử chỉ ở trình duyệt, không vào hàng đợi đẩy lên history.json của PO-data
@@ -3708,7 +3786,7 @@ function fillHistory(){
     if(e.ch){det=e.ch.slice(0,5).map(c=>`<b>${esc(c.col)}</b>: ${showVal(c.old)} → ${showVal(c.new)}`).join("<br>")+(e.ch.length>5?`<br><span class="sub">… và ${e.ch.length-5} cột nữa</span>`:"")}
     else if(e.snap){const en=Object.entries(e.snap);det=en.slice(0,5).map(([k,v])=>`<b>${esc(k)}</b>: ${showVal(v)}`).join(" · ")+(en.length>5?` <span class="sub">… +${en.length-5} cột</span>`:"")}
     const can=(e.act==="xóa"||e.ch)&&state.sheets.some(s=>s.name===e.sheet);
-    return `<tr><td class="num" style="text-align:left">${tm}</td><td><span class="chip" style="--c:${ACT_COLOR[e.act]||"#64748b"}">${esc(e.act)}</span>${e.via&&e.via!=="dashboard"&&e.via!==e.act?`<div class="sub">${esc(e.via)}</div>`:""}</td><td>${esc(e.sheet)}</td><td><b>${keyHtml(e)}</b><div class="sub">dòng ${e.n}</div></td><td>${det}</td><td>${can?`<button class="btn sm" data-rs="${esc(e.id)}">↩ Khôi phục</button>`:""}</td></tr>`}).join("");
+    return `<tr><td class="num" style="text-align:left">${tm}</td><td><span class="chip" style="--c:${ACT_COLOR[e.act]||"#64748b"}">${esc(e.act)}</span>${e.via&&e.via!=="dashboard"&&e.via!==e.act?`<div class="sub">${esc(e.via)}</div>`:""}${e.by?`<div class="sub" title="Máy thực hiện thao tác">🖥 ${esc(e.by)}</div>`:""}</td><td>${esc(e.sheet)}</td><td><b>${keyHtml(e)}</b><div class="sub">dòng ${e.n}</div></td><td>${det}</td><td>${can?`<button class="btn sm" data-rs="${esc(e.id)}">↩ Khôi phục</button>`:""}</td></tr>`}).join("");
   box.innerHTML=`<div class="tablewrap"><table class="hist"><thead><tr><th>Thời gian</th><th>Thao tác</th><th>Sheet</th><th>Bản ghi</th><th>Chi tiết</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`+(list.length>u.shown?`<div class="more"><button class="btn" id="hmore">Hiện thêm (${list.length-u.shown})</button></div>`:"");
   box.querySelectorAll("[data-hpo]").forEach(a=>a.onclick=ev=>{ev.preventDefault();const k=a.dataset.hpo;goSheet(poIdx,{search:k.toLowerCase()});toast("Đang xem "+k+" ở tab PO")});
   box.querySelectorAll("[data-rs]").forEach(b=>b.onclick=()=>{if(confirm("Khôi phục thao tác này? Thay đổi sẽ được ghi thành một thao tác mới."))restoreEntry(b.dataset.rs)});
@@ -5836,7 +5914,7 @@ function renderTable(sh,fr){
     <span style="display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%">${sugRows.map(r=>`<a class="chip ol" href="#" data-code="${esc(r.v[sh.title])}" style="--c:var(--ok)" title="Mở PO này trên Odoo để kiểm tra trước khi duyệt hoàn thành">${esc(r.v[sh.title])}</a>`).join("")}</span>
     <span class="grow"></span><button class="btn sm" data-sugall>Duyệt hoàn thành tất cả (${sugN})</button></div>`:"";
   let h=hint+sugBar+bulkBar(sh)+`<h2 class="sec">Chi tiết (${fmtN(rows.length)} dòng) <small class="sub" style="font-weight:500">· ${matchMedia("(pointer:coarse)").matches?"chạm":"bấm đúp"} vào ô để sửa · bấm ▾ ở tiêu đề để lọc · kéo mép phải tiêu đề để chỉnh độ rộng cột</small></h2>
-    <div class="tblbar">${sh.ext?"":`<button class="btn" data-t="add">＋ Thêm dòng</button><button class="btn" data-t="deln" ${selSet.size?"":"disabled"}>🗑 Xóa dòng đã chọn${selSet.size?" ("+selSet.size+")":""}</button>`}${sh.ext?`<button class="btn" data-t="nsref" title="Dữ liệu Netsuite được lưu sẵn trên máy này, không tự tải lại. Bấm để lấy bản mới nhất từ GitHub (khi máy khác đã cập nhật). Nguồn hiện tại: ${esc(sh.extMeta.src||"")}${sh.extMeta.ts?", lưu lúc "+new Date(sh.extMeta.ts).toLocaleString("vi-VN"):""}">↻ Làm mới từ GitHub</button>`:""}${sh.ext?`<button class="btn" data-t="nsprune" title="Cùng một Hàng hóa thì chỉ giữ dữ liệu của N đơn hàng gần nhất (mặc định 2), xóa phần còn lại. Có xem trước số dòng và hỏi xác nhận.">🧹 Dọn: giữ đơn gần nhất / hàng hóa</button>`:""}<button class="btn" data-t="imp" title="${sh.ext?"Thay TOÀN BỘ dữ liệu Netsuite bằng file Excel mới (hỏi xác nhận, có thể lưu lên GitHub)":"Nhập dữ liệu từ file Excel vào bảng này (khớp theo tên cột; có cột mã/tên thì cập nhật dòng trùng, dòng chưa có thì thêm mới)"}">⬆ Nhập Excel</button><button class="btn" data-t="xlsx">⬇ Xuất Excel (đang lọc)</button>${sh.bank?"":`<button class="btn" data-t="csv">⬇ Xuất CSV</button>`}${sh.pay?`<button class="btn" data-t="ktnh" style="border:2px solid #e11d1d;background:#ffe9e9;color:#9b1111;font-weight:700;box-shadow:0 0 0 3px rgba(225,29,29,.15)" title="Danh sách phiếu chi (PAY) của tất cả mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất đang chờ thanh toán: tick để chọn, xuất Excel gửi KTNH">📤 Xuất cho KTNH</button><button class="btn" data-t="ftc" title="Báo cáo PAY cho Phòng tài chính: trạng thái và số ngày dừng ở từng bước duyệt (lấy từ lịch sử phê duyệt Odoo)">📊 Báo cáo PAY (Tài chính)</button>`:""}<span class="grow"></span><button class="btn sm" data-t="cols" title="Chọn cột muốn hiện/ẩn trong bảng này (không xóa dữ liệu)">👁 Chọn cột hiển thị${hid.size?" (đang ẩn "+hid.size+")":""}</button><button class="btn sm" data-t="rzreset" title="Trả độ rộng các cột về mặc định">↔ Đặt lại độ rộng cột</button></div>
+    <div class="tblbar">${sh.ext?"":`<button class="btn" data-t="add">＋ Thêm dòng</button><button class="btn" data-t="deln" ${selSet.size?"":"disabled"}>🗑 Xóa dòng đã chọn${selSet.size?" ("+selSet.size+")":""}</button>`}${sh.ext?`<button class="btn" data-t="nsref" title="Dữ liệu Netsuite được lưu sẵn trên máy này, không tự tải lại. Bấm để lấy bản mới nhất từ GitHub (khi máy khác đã cập nhật). Nguồn hiện tại: ${esc(sh.extMeta.src||"")}${sh.extMeta.ts?", lưu lúc "+new Date(sh.extMeta.ts).toLocaleString("vi-VN"):""}">↻ Làm mới từ GitHub</button>`:""}${sh.ext?`<button class="btn" data-t="nsprune" title="Cùng một Hàng hóa thì chỉ giữ dữ liệu của N đơn hàng gần nhất (mặc định 2), xóa phần còn lại. Có xem trước số dòng và hỏi xác nhận.">🧹 Dọn: giữ đơn gần nhất / hàng hóa</button>`:""}<button class="btn" data-t="imp" title="${sh.ext?"Thay TOÀN BỘ dữ liệu Netsuite bằng file Excel mới (hỏi xác nhận, có thể lưu lên GitHub)":"Nhập dữ liệu từ file Excel vào bảng này (khớp theo tên cột; có cột mã/tên thì cập nhật dòng trùng, dòng chưa có thì thêm mới)"}">⬆ Nhập Excel</button><button class="btn" data-t="xlsx">⬇ Xuất Excel (đang lọc)</button>${sh.bank?"":`<button class="btn" data-t="csv">⬇ Xuất CSV</button>`}${sh.pay&&subAllowed("ktnh")?`<button class="btn" data-t="ktnh" style="border:2px solid #e11d1d;background:#ffe9e9;color:#9b1111;font-weight:700;box-shadow:0 0 0 3px rgba(225,29,29,.15)" title="Danh sách phiếu chi (PAY) của tất cả mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất đang chờ thanh toán: tick để chọn, xuất Excel gửi KTNH">📤 Xuất cho KTNH</button>`:""}${sh.pay&&subAllowed("ftc")?`<button class="btn" data-t="ftc" title="Báo cáo PAY cho Phòng tài chính: trạng thái và số ngày dừng ở từng bước duyệt (lấy từ lịch sử phê duyệt Odoo)">📊 Báo cáo PAY (Tài chính)</button>`:""}<span class="grow"></span><button class="btn sm" data-t="cols" title="Chọn cột muốn hiện/ẩn trong bảng này (không xóa dữ liệu)">👁 Chọn cột hiển thị${hid.size?" (đang ẩn "+hid.size+")":""}</button><button class="btn sm" data-t="rzreset" title="Trả độ rộng các cột về mặc định">↔ Đặt lại độ rộng cột</button></div>
     ${hid.size?`<div class="hidbar">Cột đang ẩn: ${sh.cols.filter(c=>hid.has(c.idx)).map(c=>`<button class="btn sm" data-showcol="${c.idx}" title="Hiện lại cột này">＋ ${esc(c.type==="flag"?"TT trước":colLabel(c))}</button>`).join("")}<button class="btn sm" data-showcol="all">Hiện tất cả</button></div>`:""}
     <div class="tablewrap ${sh.wf?"cards":""}"><table class="${sh.wf?"cardtbl":""}"><thead><tr><th title="Số thứ tự các dòng đang hiển thị (tự đánh lại 1, 2, 3… theo bộ lọc/tìm kiếm/sắp xếp hiện tại)">STT</th><th class="flag"><input type="checkbox" data-selall title="Chọn tất cả dòng đang hiện"></th>${sh.checklist?"<th class=\"flag\">Trạng thái</th>":""}`+
     cols.map(c=>{const on=u.cf[c.idx]?" on":"";const lab=c.type==="flag"?"TT trước":colLabel(c);return `<th data-s="${c.idx}" class="${c.type==="flag"?"flag":colAl(sh,c)}${sh.pay&&/^(công ty|nhà cung cấp|diễn giải)$/i.test(c.name.trim())?" hc":""}" title="${c.type==="flag"?"Tick = PO thanh toán trước (luồng có Chờ làm TT / Đã gửi UNC)":""}">${esc(lab)}${u.sort&&u.sort.i===c.idx?(u.sort.dir>0?" ▲":" ▼"):""}<button class="fb${on}" data-f="${c.idx}" title="Lọc cột này">▾</button></th>`}).join("")+`<th></th></tr></thead><tbody>`;
