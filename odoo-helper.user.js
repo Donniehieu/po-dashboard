@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Odoo Helper + Zalo (mồi tải bản mới nhất từ dashboard, tự điền tin vào Zalo Web)
 // @namespace    https://github.com/Donniehieu
-// @version      2.2.0
+// @version      2.3.0
 // @description  Trên Odoo: tự chạy Odoo Helper (mã nằm trong dashboard, không cần cập nhật). Trên dashboard: đọc giúp Google Sheet cho tab Chuyển tiền (bằng tài khoản Google đang đăng nhập). Trên Zalo Web: nhận tin "nhắn Zalo thủ kho" từ Odoo và tự điền vào ô chat (không tự gửi, bạn bấm Enter).
 // @match        https://erp.dekko.com.vn/*
 // @match        https://donniehieu.github.io/po-dashboard/*
@@ -25,7 +25,7 @@
       var d = e.data;
       if (e.origin !== location.origin || !d || d.qlcvgm !== "fetch" || typeof d.id !== "string" || typeof d.url !== "string") return;
       var back = function (o) { o.qlcvgm = "result"; o.id = d.id; window.postMessage(o, location.origin); };
-      if (!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]{20,80}\/gviz\/tq\?/.test(d.url)) return back({ ok: false, error: "Địa chỉ không được phép" });
+      if (!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]{20,80}\/(gviz\/tq\?|htmlview$)/.test(d.url)) return back({ ok: false, error: "Địa chỉ không được phép" });
       try {
         GM_xmlhttpRequest({
           method: "GET", url: d.url, timeout: 15000,

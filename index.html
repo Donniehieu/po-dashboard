@@ -5967,7 +5967,7 @@ function showOdooFail(run){
 const hideOdooFail=()=>{$("#odooBar").hidden=true};
 async function requestSync(manual){
   if(manual&&viewOnly()){toast(VIEW_MSG,true);return false}
-  ctLoad(); // bảng Chuyển tiền được tải lại cùng lúc với đồng bộ Odoo
+  ctLoad("sync"); // bảng Chuyển tiền được tải lại cùng lúc với đồng bộ Odoo (theo lịch hoặc thủ công)
   const c=ghCfg();
   if(!ghReady()){toast("Chưa kết nối GitHub, hãy nhập file Odoo thủ công.",true);return false}
   try{
@@ -5982,6 +5982,7 @@ async function reloadFromOdoo(fc){
   await whenIdle(); // đang gõ / thao tác thì chờ ngừng rồi mới tải dữ liệu mới
   const m=(fc.commit&&fc.commit.message)||"",fromOdoo=/^Đồng bộ Odoo/.test(m),keep=state.active;
   await loadFromGitHub(true);
+  ctLoad("sync"); // có dữ liệu Odoo mới: làm mới luôn bảng Chuyển tiền
   if(keep!==state.active&&(typeof keep!=="number"||state.sheets[keep])){state.active=keep;renderTabs();render()}
   const sum=m.replace(/^Đồng bộ Odoo\s+\S+\s+\S+:\s*/,"").split("\n")[0];
   const when=fc.commit&&fc.commit.committer?hhmm(new Date(fc.commit.committer.date)):"";
@@ -6816,7 +6817,8 @@ function renderClockTab(){
 /* ============ Chuyển tiền: đọc sheet CHUYEN_TIEN bằng tài khoản Google đang đăng nhập, thông qua loader Tampermonkey (bản 2.2.0+, chạy trên chính trang dashboard). Tải cùng lúc với đồng bộ Odoo. Dữ liệu chỉ nằm trong bộ nhớ trang, không ghi vào repo hay localStorage ============ */
 const CT_KEY="qlcv:ctien",CT={rows:null,q:"",shown:200,busy:false,err:"",at:""};
 const ctCfg=()=>Object.assign({link:"",sheet:"CHUYEN_TIEN"},store.get(CT_KEY)||{});
-const ctId=()=>{const l=String(ctCfg().link||"").trim(),m=/\/d\/([A-Za-z0-9_-]{20,})/.exec(l);return m?m[1]:(/^[A-Za-z0-9_-]{20,}$/.test(l)?l:"")};
+const ctIdOf=link=>{const l=String(link||"").trim(),m=/\/d\/([A-Za-z0-9_-]{20,})/.exec(l);return m?m[1]:(/^[A-Za-z0-9_-]{20,}$/.test(l)?l:"")};
+const ctId=()=>ctIdOf(ctCfg().link);
 const CT_PATH=()=>ktnhDir()+"chuyen-tien.json"; // cấu hình dùng chung giữa các máy: lưu trong kho dữ liệu riêng tư trên GitHub (cùng chỗ với view-tabs.json)
 async function ctCfgLoad(){
   if(!ghReady())return false;
@@ -6847,53 +6849,96 @@ function ctCsv(t){
   if(c!==""||r.length){r.push(c);rows.push(r)}
   return rows;
 }
-async function ctLoad(){
-  if(CT.busy)return;
-  CT.busy=true;CT.err="";if(state.active==="ctien")renderCtien();
-  if(!CT.synced){CT.synced=true;await ctCfgLoad()} // mỗi lần mở trang lấy cấu hình dùng chung mới nhất từ GitHub
-  if(!ctId()){CT.busy=false;CT.err="Chưa có link Google Sheet nguồn. Nhập ở mục “Nguồn dữ liệu” (máy có quyền sửa nhập một lần, các máy khác tự nhận).";if(state.active==="ctien")renderCtien();return}
+async function ctWaitBridge(){
+  for(let i=0;i<10&&!document.documentElement.hasAttribute("data-qlcv-gm");i++)await new Promise(r=>setTimeout(r,300));
+  if(!document.documentElement.hasAttribute("data-qlcv-gm"))throw new Error("Chưa có Tampermonkey bản 2.3.0 trở lên trên trang này: hãy cập nhật script “Odoo Helper + Zalo” (cho phép kết nối docs.google.com) rồi tải lại trang.");
+}
+/* Danh sách sheet của file (để chọn trong drop-down thay vì gõ tay): lấy từ trang htmlview của Google, lưu trên máy theo từng file */
+const CT_SHEETS="ctien:sheets";
+async function ctSheetsLoad(id,force){
+  id=id||ctId();if(!id||CT.sheetsBusy)return;
+  if(!force){const c=await kvGet(CT_SHEETS);if(c&&c.id===id&&Array.isArray(c.names)&&c.names.length){CT.sheets=c;CT.sheetsErr="";if(state.active==="ctien")renderCtien();return}}
+  CT.sheetsBusy=true;CT.sheetsErr="";if(state.active==="ctien")renderCtien();
   try{
-    for(let i=0;i<10&&!document.documentElement.hasAttribute("data-qlcv-gm");i++)await new Promise(r=>setTimeout(r,300));
-    if(!document.documentElement.hasAttribute("data-qlcv-gm"))throw new Error("Chưa có Tampermonkey bản 2.2.0 trở lên trên trang này: hãy cập nhật script “Odoo Helper + Zalo” (cho phép kết nối docs.google.com) rồi tải lại trang.");
-    const text=await ctGm("https://docs.google.com/spreadsheets/d/"+ctId()+"/gviz/tq?tqx=out:csv&headers=1&sheet="+encodeURIComponent(ctCfg().sheet||"CHUYEN_TIEN")+"&range=A:J");
+    await ctWaitBridge();
+    const html=await ctGm("https://docs.google.com/spreadsheets/d/"+id+"/htmlview");
+    const dec=x=>x.replace(/\\x([0-9a-fA-F]{2})/g,(_,h)=>String.fromCharCode(parseInt(h,16))).replace(/\\u([0-9a-fA-F]{4})/g,(_,h)=>String.fromCharCode(parseInt(h,16))).replace(/\\(.)/g,"$1");
+    const names=[...html.matchAll(/items\.push\(\{name:\s*"((?:[^"\\]|\\.)*)"/g)].map(m=>dec(m[1]).trim()).filter(Boolean);
+    if(!names.length)throw new Error("Không đọc được danh sách sheet: kiểm tra link, và tài khoản Google đang đăng nhập phải xem được file.");
+    CT.sheets={id,names};await kvSet(CT_SHEETS,CT.sheets);
+  }catch(e){CT.sheets=null;CT.sheetsErr=e.message}
+  CT.sheetsBusy=false;if(state.active==="ctien")renderCtien();
+}
+const CT_CACHE="ctien:data"; // bản lưu trên máy (IndexedDB), mở lên là có ngay, không tải lại
+async function ctCacheRead(){
+  try{const c=await kvGet(CT_CACHE);
+    if(c&&Array.isArray(c.rows)&&c.rows.length&&c.id===ctId()&&c.sheet===(ctCfg().sheet||"CHUYEN_TIEN")){CT.rows=c.rows;CT.at=c.at||"";CT.shown=200;return true}
+  }catch(e){}
+  return false;
+}
+/* mode: (bỏ trống) = mở trang/tab: dùng bản lưu trên máy, chỉ tải khi máy chưa có; "sync" = đồng bộ Odoo (theo lịch, thủ công, hoặc có dữ liệu Odoo mới); "manual" = bấm Tải lại / Lưu & tải */
+async function ctLoad(mode){
+  if(CT.busy)return;
+  if(mode==="sync"&&Date.now()-(CT.lastFetch||0)<60000)return; // hai lần đồng bộ sát nhau chỉ tải một lần
+  CT.busy=true;CT.err="";if(state.active==="ctien")renderCtien();
+  if(!CT.synced&&(mode||!ctId())){CT.synced=true;await ctCfgLoad()} // lấy cấu hình dùng chung mới nhất từ GitHub (không gọi khi chỉ mở trang mà đã có cấu hình)
+  if(!ctId()){CT.busy=false;CT.err="Chưa có link Google Sheet nguồn. Nhập ở mục “Nguồn dữ liệu” (máy có quyền sửa nhập một lần, các máy khác tự nhận).";if(state.active==="ctien")renderCtien();return}
+  if(!mode&&(CT.rows||await ctCacheRead())){CT.busy=false;if(state.active==="ctien")renderCtien();return}
+  try{
+    await ctWaitBridge();
+    const sheet=ctCfg().sheet||"CHUYEN_TIEN";
+    const text=await ctGm("https://docs.google.com/spreadsheets/d/"+ctId()+"/gviz/tq?tqx=out:csv&headers=1&sheet="+encodeURIComponent(sheet)+"&range=A:J");
     if(/^\s*</.test(text))throw new Error("Google không trả dữ liệu: tài khoản Google đang đăng nhập chưa xem được sheet, hoặc tên sheet sai.");
     const v=ctCsv(text).map(r=>r.slice(0,10));let end=v.length;
     while(end>1&&v[end-1].slice(1).every(x=>x===""))end--; // bỏ dòng cuối chỉ có ngày điền sẵn ở cột A
-    CT.rows=v.slice(0,end);CT.at=new Date().toLocaleTimeString("vi-VN");CT.shown=200;
-  }catch(e){CT.err=e.message}
+    const rows=v.slice(0,end),same=!!CT.rows&&JSON.stringify(CT.rows)===JSON.stringify(rows);
+    CT.lastFetch=Date.now();CT.at=new Date().toLocaleString("vi-VN");
+    if(!same){CT.rows=rows;CT.shown=200}
+    await kvSet(CT_CACHE,{rows:CT.rows,at:CT.at,id:ctId(),sheet});
+    if(mode==="manual")toast(same?"Không có dữ liệu mới ở sheet chuyển tiền.":"Đã cập nhật dữ liệu chuyển tiền ✔");
+  }catch(e){CT.err=e.message} // lỗi thì vẫn giữ bản đã lưu trên máy (nếu có)
   CT.busy=false;if(state.active==="ctien")renderCtien();
 }
 function renderCtien(){
   const c=ctCfg(),ok=!!ctId();
+  let d=CT.draft||c;const names=CT.sheets&&CT.sheets.id===ctIdOf(d.link)?CT.sheets.names:null;
+  if(names&&!names.includes(d.sheet))d={...d,sheet:names.includes("CHUYEN_TIEN")?"CHUYEN_TIEN":names[0]};
+  const sheetCtl=names?`<select id="ctSheet" style="flex:1;min-width:160px" title="Chọn sheet">${names.map(n=>`<option value="${esc(n)}" ${n===d.sheet?"selected":""}>${esc(n)}</option>`).join("")}</select>`:`<input id="ctSheet" placeholder="Tên sheet (chưa lấy được danh sách)" value="${esc(d.sheet)}" style="flex:1;min-width:140px">`;
+  const sInfo=CT.sheetsBusy?"⏳ Đang lấy danh sách sheet…":CT.sheetsErr?`⚠ ${esc(CT.sheetsErr)}`:names?`Chọn 1 trong ${names.length} sheet của file.`:"";
   const cfg=`<details ${ok?"":"open"} class="card" style="margin:0 0 12px"><summary><b>⚙ Nguồn dữ liệu</b> <small>${ok?"đã cài":"chưa cài"}</small></summary>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="ctLink" placeholder="Link Google Sheet nguồn (https://docs.google.com/spreadsheets/d/…)" value="${esc(c.link)}" style="flex:3;min-width:260px"><input id="ctSheet" placeholder="Tên sheet" value="${esc(c.sheet)}" style="flex:1;min-width:140px"><button class="btn sm" id="ctSave">Lưu & tải</button></div>
-    <div class="sub" style="margin-top:6px">Tự tải cùng lúc với đồng bộ Odoo. Dữ liệu được đọc bằng tài khoản Google đang đăng nhập trên trình duyệt này (tài khoản phải xem được sheet) thông qua Tampermonkey bản 2.2.0 trở lên. Cấu hình (link + tên sheet) lưu dùng chung trong kho dữ liệu riêng tư trên GitHub: máy có quyền sửa nhập một lần, các máy khác tự nhận. Mỗi máy vẫn cần Tampermonkey 2.2.0+ và đăng nhập Google.</div></details>`;
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="ctLink" placeholder="Link Google Sheet nguồn (https://docs.google.com/spreadsheets/d/…)" value="${esc(d.link)}" style="flex:3;min-width:260px">${sheetCtl}<button class="btn sm" id="ctSheets" title="Lấy lại danh sách sheet từ Google">↻ Sheet</button><button class="btn sm" id="ctSave">Lưu & tải</button></div>
+    <div class="sub" style="margin-top:4px">${sInfo}</div>
+    <div class="sub" style="margin-top:6px">Dữ liệu được lưu trên máy này nên mở lên là có ngay. Chỉ tải lại từ Google Sheet khi: đồng bộ Odoo (theo lịch hoặc bấm thủ công), có dữ liệu Odoo mới, hoặc bấm “↻ Tải lại”. Đọc bằng tài khoản Google đang đăng nhập (phải xem được sheet) qua Tampermonkey 2.3.0+. Cấu hình (link + tên sheet) lưu dùng chung trong kho dữ liệu riêng tư trên GitHub: máy có quyền sửa nhập một lần, các máy khác tự nhận.</div></details>`;
+  const bad=CT.err?`<div class="note" style="border-color:#c62828">⚠ ${esc(CT.err)}${CT.rows?" (đang hiển thị bản đã lưu trên máy)":""}</div>`:"";
   let body="";
-  if(CT.busy)body=`<div class="note">Đang tải dữ liệu từ Google Sheet…</div>`;
-  else if(CT.err)body=`<div class="note" style="border-color:#c62828">⚠ ${esc(CT.err)}</div>`;
-  else if(!CT.rows)body=`<div class="note">${ok?"Bấm “Tải lại” để lấy dữ liệu.":"Nhập link Google Sheet nguồn ở trên để bắt đầu."}</div>`;
+  if(!CT.rows)body=CT.busy?`<div class="note">Đang tải dữ liệu từ Google Sheet…</div>`:(bad||`<div class="note">${ok?"Bấm “Tải lại” để lấy dữ liệu.":"Nhập link Google Sheet nguồn ở trên để bắt đầu."}</div>`);
   else{
     const head=CT.rows[0]||[],q=CT.q.toLowerCase(),all=CT.rows.slice(1),L=q?all.filter(r=>r.some(x=>String(x).toLowerCase().includes(q))):all,show=L.slice(0,CT.shown);
     const th=head.map(h=>`<th style="background:#1a73e8;color:#fff;border:1px solid #8a8a8a;padding:6px 8px;position:sticky;top:0;white-space:nowrap">${esc(h)}</th>`).join("");
     const tr=show.map(r=>`<tr>${head.map((_,i)=>`<td style="border:1px solid #bdbdbd;padding:4px 8px;white-space:nowrap;${i===2?"text-align:right":""}">${esc(r[i]??"")}</td>`).join("")}</tr>`).join("");
-    body=`<div class="sub" style="margin:0 0 6px">${L.length} dòng${q?" khớp tìm kiếm":""} · tải lúc ${esc(CT.at)}${L.length>show.length?` · đang hiện ${show.length}`:""}</div>
+    body=`${bad}<div class="sub" style="margin:0 0 6px">${L.length} dòng${q?" khớp tìm kiếm":""} · cập nhật lần cuối ${esc(CT.at)} · lưu trên máy${CT.busy?" · ⏳ đang cập nhật…":""}${L.length>show.length?` · đang hiện ${show.length}`:""}</div>
       <div style="overflow:auto;max-height:70vh"><table style="border-collapse:collapse;font-size:13px"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>
       ${L.length>show.length?`<button class="btn sm" id="ctMore" style="margin-top:8px">Hiện thêm 500 dòng</button>`:""}`;
   }
   setMain(`<div class="toolbar"><input type="search" id="ctq" placeholder="Tìm trong bảng chuyển tiền…" value="${esc(CT.q)}"><button class="btn sm" id="ctReload" ${ok?"":"disabled"}>↻ Tải lại</button></div>${cfg}${body}`);
   $("#ctq").oninput=e=>{CT.q=e.target.value;CT.shown=200;const p=e.target.selectionStart;renderCtien();const n=$("#ctq");n.focus();n.setSelectionRange(p,p)};
-  $("#ctReload").onclick=()=>ctLoad();
+  $("#ctReload").onclick=()=>ctLoad("manual");
+  const ctDraft=()=>({link:$("#ctLink").value.trim(),sheet:$("#ctSheet").value.trim()});
+  $("#ctLink").onchange=()=>{CT.draft=ctDraft();const id=ctIdOf(CT.draft.link);if(id)ctSheetsLoad(id,true);else renderCtien()}; // dán link mới: tự lấy danh sách sheet
+  $("#ctSheet").onchange=()=>{CT.draft=ctDraft()};
+  $("#ctSheets").onclick=()=>{CT.draft=ctDraft();const id=ctIdOf(CT.draft.link);if(id)ctSheetsLoad(id,true);else toast("Hãy dán link Google Sheet trước.",true)};
   $("#ctSave").onclick=async()=>{
     const cfg={link:$("#ctLink").value.trim(),sheet:$("#ctSheet").value.trim()||"CHUYEN_TIEN"};
-    store.set(CT_KEY,cfg);CT.synced=true;CT.rows=null;
+    store.set(CT_KEY,cfg);CT.draft=null;CT.synced=true;CT.rows=null;
     if(!ctId()){CT.err="Link không hợp lệ: hãy dán link Google Sheet (https://docs.google.com/spreadsheets/d/…).";renderCtien();return}
     if(viewOnly())toast("Đang ở chế độ chỉ xem: cấu hình chỉ lưu trên máy này. Nhập mã PIN để lưu dùng chung cho các máy khác.",true);
     else if(!ghReady())toast("Chưa kết nối GitHub: cấu hình chỉ lưu trên máy này.",true);
     else{try{await ctCfgSave(cfg);toast("Đã lưu cấu hình dùng chung: các máy khác sẽ tự nhận khi mở dashboard ✔")}catch(e){toast("Không lưu dùng chung được: "+e.message,true)}}
-    ctLoad();
+    ctLoad("manual");
   };
   if($("#ctMore"))$("#ctMore").onclick=()=>{CT.shown+=500;renderCtien()};
   if(!CT.rows&&!CT.busy&&!CT.err)ctLoad();
+  const did=ctIdOf(d.link);if(did&&!(CT.sheets&&CT.sheets.id===did)&&!CT.sheetsBusy&&!CT.sheetsErr)ctSheetsLoad(did); // chưa có danh sách sheet của file này: lấy (ưu tiên bản lưu trên máy)
 }
 function renderSuppliers(){
   const q=(state.supQ||"").toLowerCase();
