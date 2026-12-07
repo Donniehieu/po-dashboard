@@ -1451,6 +1451,13 @@ tr.mrp{background:rgba(124,58,237,.06)}
   margin-top: 6px;
   flex-wrap: wrap;
 }
+.td-unc {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ok);
+  text-align: right;
+}
 .td-mv {
   font: inherit;
   font-size: 11.5px;
@@ -3106,6 +3113,7 @@ async function loadBuffer(buf,name,opts={}){
     renderTabs();render();updateChrome();notifyDaily();if(view)restoreView(view);
     if(state.rptCmp){state.rptCmp=false;clearTimeout(state._rptCmpT);setTimeout(()=>{if(state.active==="report")rptCompareDialog()},500)}
     try{applyRemindLog()}catch(e){console.error(e)}
+    ctBoot().catch(e=>console.error(e)); // bảng Chuyển tiền đã lưu trên máy: note “Đã có UNC” cho phiếu thanh toán
     if(opts.boot)return; // lần mở nhanh từ bản lưu trong máy: bỏ các việc cần mạng/ghi dữ liệu, lần tải thật từ GitHub ngay sau đó sẽ làm
     const a1=nccAddMissing()+bankAddMissing(),a2=nccEnforceAll(true);
     if(a1||a2){renderTabs();render();updateChrome();if(a2)toast(`Đã tự động cập nhật “TT trước” cho ${a2} PO theo Phân loại NCC (cột này chỉ do hệ thống tick).`)}
@@ -4666,7 +4674,7 @@ function tdRow(t,extra,showQ){
   const sq=t.pay?null:seqOf(t.sh,t.r),k0=sq?sq.indexOf(t.step):-1,nx=k0>=0?sq[k0+1]:null;
   const acts=`<div class="td-act"><button class="btn sm" data-tdadd="${esc(t.key)}" title="Thêm việc hằng ngày vào tab CV theo ngày">➕ Thêm việc</button><button class="btn sm" data-tdnote="${esc(t.key)}" title="Bấm trái: viết ghi chú · Bấm phải: xem ghi chú (tự xóa khi đổi trạng thái PO)">${tdNoteGet(t)?"📝":"🗒"} Ghi chú</button>${nx&&nx!==WF_DONE?`<button class="btn sm" data-tdxong="${esc(t.key)}" title="Xong bước “${esc(t.step)}” → chuyển sang “${esc(nx)}”">✔ ${esc(nx)}</button>`:""}${t.zz?`<button class="btn sm" data-tdwake="${esc(t.key)}" title="Đưa việc về lại theo trạng thái thực tế ngay">↩ Đưa về</button>`:""}${(t.lite?!t.zz:(t.in&&t.q!==0))?`<button class="btn sm" data-tdsnz="${esc(t.key)}" title="Hoãn tới mốc xếp lại kế tiếp">💤</button>`:""}</div>`;
   const age=t.pay?t.late:t.stuck,mv=t.in&&!t.lite?`<select class="td-mv" data-tdmv="${esc(t.key)}" title="Chuyển sang mục khác (hoặc kéo thả)"><option value="">⇄</option>${[1,2,3,4].map(q=>`<option value="${q}"${t.q===q?" disabled":""}>→ ${TD_QN[q]}</option>`).join("")}<option value="0">→ Để lượt sau</option></select>`:"";
-  return `<li class="click" data-tdrow="${esc(t.key)}" title="Chuột phải để xem cách tính điểm" ${t.in&&!t.lite?`draggable="true" data-tdk="${esc(t.key)}"`:""} data-tdgo="${t.si}" data-q="${esc(t.code)}"><span class="tag">${esc(t.sh.pay?"PAY":"PO")}</span><div>${t.sh.pay?`<b>${esc(t.code)}</b>`:`<a class="ol" href="#" data-code="${esc(t.code)}" title="Mở PO này trên Odoo để kiểm tra"><b>${esc(t.code)}</b></a>`}${t.sh.pay?"":` <a href="#" class="td-360" data-po360="${esc(t.code)}" title="Xem PO 360°">🔎</a> ${mrpBadge(t.code)}`} <span class="chip" style="--c:${colorFor(t.step)}">${esc(t.step)}</span>${t.moved?` <span class="chip" style="--c:#7c3aed" title="Bạn đã chuyển tay; tới lần xếp lại kế tiếp sẽ tự tính lại">✋ đã chuyển</span>`:""}<div class="sub">${esc(t.k)}${t.amt?" · "+fmtN(t.amt):""}</div><div class="sub td-why">${esc(t.rs.join(" · ")||"không có tín hiệu gấp")}${extra||""}</div></div><span class="td-score" title="Chuột phải vào việc để xem từng thành phần góp bao nhiêu điểm&#10;(Điểm = 40% gấp + 40% quan trọng + 20% dễ · Gấp ${t.u} · Quan trọng ${t.im} · Dễ ${t.ease})">${t.score}<div class="sub">${age>0&&t.wait?"chờ "+age+" ngày":""}</div>${mv}${acts}</span></li>`;
+  return `<li class="click" data-tdrow="${esc(t.key)}" title="Chuột phải để xem cách tính điểm" ${t.in&&!t.lite?`draggable="true" data-tdk="${esc(t.key)}"`:""} data-tdgo="${t.si}" data-q="${esc(t.code)}"><span class="tag">${esc(t.sh.pay?"PAY":"PO")}</span><div>${t.sh.pay?`<b>${esc(t.code)}</b>`:`<a class="ol" href="#" data-code="${esc(t.code)}" title="Mở PO này trên Odoo để kiểm tra"><b>${esc(t.code)}</b></a>`}${t.sh.pay?"":` <a href="#" class="td-360" data-po360="${esc(t.code)}" title="Xem PO 360°">🔎</a> ${mrpBadge(t.code)}`} <span class="chip" style="--c:${colorFor(t.step)}">${esc(t.step)}</span>${t.moved?` <span class="chip" style="--c:#7c3aed" title="Bạn đã chuyển tay; tới lần xếp lại kế tiếp sẽ tự tính lại">✋ đã chuyển</span>`:""}<div class="sub">${esc(t.k)}${t.amt?" · "+fmtN(t.amt):""}</div><div class="sub td-why">${esc(t.rs.join(" · ")||"không có tín hiệu gấp")}${extra||""}</div></div><span class="td-score" title="Chuột phải vào việc để xem từng thành phần góp bao nhiêu điểm&#10;(Điểm = 40% gấp + 40% quan trọng + 20% dễ · Gấp ${t.u} · Quan trọng ${t.im} · Dễ ${t.ease})">${t.score}<div class="sub">${age>0&&t.wait?"chờ "+age+" ngày":""}</div>${mv}${ctUncLine(t)}${acts}</span></li>`;
 }
 function tdCount(){try{return tdCompute().m.q1.slice(0,tdTop()).length}catch(e){return 0}}
 const tdOpenMap=()=>store.get("qlcv:tdOpen")||{};
@@ -6898,6 +6906,7 @@ async function ctLoad(mode){
     if(mode==="manual")toast(same?"Không có dữ liệu mới ở sheet chuyển tiền.":"Đã cập nhật dữ liệu chuyển tiền ✔");
   }catch(e){CT.err=e.message} // lỗi thì vẫn giữ bản đã lưu trên máy (nếu có)
   CT.busy=false;if(state.active==="ctien")renderCtien();
+  if(CT.rows&&!CT.err){try{const n=ctApplyNotes();if(!n&&state.active==="today"&&state.sheets.length)render()}catch(e){console.error(e)}} // dữ liệu mới: note lại cho phiếu thanh toán
 }
 function renderCtien(){
   const c=ctCfg(),ok=!!ctId();
@@ -6939,6 +6948,55 @@ function renderCtien(){
   if($("#ctMore"))$("#ctMore").onclick=()=>{CT.shown+=500;renderCtien()};
   if(!CT.rows&&!CT.busy&&!CT.err)ctLoad();
   const did=ctIdOf(d.link);if(did&&!(CT.sheets&&CT.sheets.id===did)&&!CT.sheetsBusy&&!CT.sheetsErr)ctSheetsLoad(did); // chưa có danh sách sheet của file này: lấy (ưu tiên bản lưu trên máy)
+}
+/* ============ Đối chiếu bảng Chuyển tiền (cột “Mã PAY”) với phiếu thanh toán: phiếu nào đã có dòng chuyển tiền = đã có UNC ============
+   - So khớp CHỈ theo phần số, bỏ chữ PAY và số 0 ở đầu: PAY00057 = PAY057 = 00057 = 57. Ô trống, “0”, PAY000 không có giá trị thì bỏ qua.
+   - Ghi “Đã có UNC (ngày · TK nguồn · số tiền)” vào cột Ghi chú của phiếu trong tab Phiếu thanh toán (chỉ khi có quyền sửa, không ghi trùng).
+   - PO liên quan đang ở bước “Chờ gửi UNC”: tab Việc hôm nay hiện dòng “✅ Đã có UNC” phía trên nút Thêm việc (chỉ hiển thị, không sửa PO). */
+const payNums=v=>{const o=[];for(let t of String(v??"").split(/[,;\s-]+/)){t=t.replace(/^PAY[_/]*/i,"");if(/^\d+$/.test(t)){t=t.replace(/^0+/,"");if(t)o.push(t)}}return o}; // bỏ chữ PAY và số 0 đầu, chỉ so phần số: "PAY00057" / "PAY057" / "00057" / "57" -> ["57"]; "PAY000", "0", trống -> []; mã BNK… bị bỏ qua
+let ctIdxMemo={rows:null,map:null};
+function ctUncMap(){
+  const rows=CT.rows;if(!rows||rows.length<2)return null;
+  if(ctIdxMemo.rows===rows)return ctIdxMemo.map;
+  const head=rows[0].map(h=>norm(h)),col=(re,def)=>{const i=head.findIndex(h=>re.test(h));return i>=0?i:def};
+  const iP=col(/^mã pay$/,5),iD=col(/^ngày chi$/,0),iA=col(/^số tiền/,2),iB=col(/^mã tk nguồn$/,3);
+  const map=new Map();
+  rows.slice(1).forEach(r=>{for(const n of payNums(r[iP])){const o=map.get(n)||[];o.push({date:String(r[iD]??"").trim(),amt:String(r[iA]??"").trim(),bank:String(r[iB]??"").trim()});map.set(n,o)}});
+  ctIdxMemo={rows,map};return map;
+}
+const ctUncText=hits=>{const h=hits[0];return "Đã có UNC ("+[h.date,h.bank,h.amt].filter(Boolean).join(" · ")+")"+(hits.length>1?" +"+(hits.length-1)+" lần chuyển khác":"")};
+let ctNoting=false,ctNoteDeclined=false;
+function ctApplyNotes(){
+  if(ctNoting||viewOnly()||state.stale||!state.sheets.length)return 0;
+  const m=ctUncMap();if(!m||ctNoteDeclined)return 0;
+  const todo=[];
+  state.sheets.forEach((sh,si)=>{if(!sh.pay||sh.ghiIdx==null||sh.title==null)return;
+    for(const r of sh.rows){
+      if(sh.payStIdx!=null&&/hủy|cancel/i.test(String(r.v[sh.payStIdx]??"")))continue; // bỏ phiếu đã hủy
+      const num=payNums(r.v[sh.title])[0];if(!num)continue;
+      const hits=m.get(num);if(!hits)continue;
+      const old=String(r.v[sh.ghiIdx]??"");if(/đã có UNC/i.test(old))continue; // đã note rồi thì không ghi lại
+      todo.push({si,sh,r,old,line:ctUncText(hits)})}});
+  if(!todo.length)return 0;
+  if(todo.length>30&&!confirm(`Bảng Chuyển tiền khớp ${todo.length} phiếu thanh toán chưa có note “Đã có UNC”.\nGhi note vào cột Ghi chú của tất cả các phiếu này?`)){ctNoteDeclined=true;return 0}
+  ctNoting=true;let n=0;state.via="UNC chuyển tiền";
+  try{for(const t of todo)if(setCell(t.si,t.r,t.sh.ghiIdx,t.old?t.old+" • "+t.line:t.line))n++}
+  finally{ctNoting=false;state.via="dashboard"}
+  if(n){renderTabs();render();updateChrome();toast(`Đã note “Đã có UNC” vào Ghi chú của ${n} phiếu thanh toán (theo bảng Chuyển tiền).`)}
+  return n;
+}
+function ctUncLine(t){ // dòng “Đã có UNC” trong thẻ Việc hôm nay của PO đang Chờ gửi UNC
+  if(t.pay||!t.sh||!t.sh.wf||t.step!=="Chờ gửi UNC")return "";
+  const m=ctUncMap();if(!m)return "";
+  const hits=[];
+  try{for(const {p,ps} of po360Pays(t.sh,t.r)){const n=payNums(p.v[ps.title])[0],h=n&&m.get(n);if(h)hits.push(`${String(p.v[ps.title]).trim()}${h[0].date?" · "+h[0].date:""}`)}}catch(e){}
+  return hits.length?`<div class="td-unc" title="Phiếu thanh toán liên quan đã có dòng chuyển tiền trong bảng Chuyển tiền">✅ Đã có UNC · ${esc(hits.join(", "))}</div>`:"";
+}
+async function ctBoot(){ // sau khi nạp file dữ liệu: dùng bản Chuyển tiền đã lưu trên máy (không tải mạng) để note / hiển thị
+  if(!CT.rows&&ctId())await ctCacheRead();
+  if(!CT.rows)return;
+  const n=ctApplyNotes();
+  if(!n&&(state.active==="today"||state.active==="overview")&&state.sheets.length)render();
 }
 function renderSuppliers(){
   const q=(state.supQ||"").toLowerCase();
