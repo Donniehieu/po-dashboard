@@ -4676,6 +4676,7 @@ function tdCompute0(){
   const f=pack(tasks.filter(t=>t.in),byWf,tasks.filter(t=>!t.in).sort((a,b)=>(b.pay?b.late:b.stuck)-(a.pay?a.late:a.stuck)||b.score-a.score));
   return{tasks,m,f,impOf,sup,run};
 }
+let tdBulk=new Map(); // id nút “chuyển đồng loạt” -> danh sách khóa PO của nhóm
 let tdBatch=new Map(); // id -> {k,a}: nhóm PO cùng NCC trong một danh sách, cho nút tin nhắn / xem NCC
 const TD_ASK={"Chờ báo giá":"anh/chị gửi giúp em báo giá","Chờ gửi NCC":"em gửi đơn đặt hàng, anh/chị xác nhận đơn giúp em","Đã gửi NCC":"anh/chị xác nhận đơn và ngày giao hàng giúp em","Chờ nhận hàng":"anh/chị cập nhật ngày giao hàng giúp em","Cần lập hóa đơn":"anh/chị xuất và gửi hóa đơn giúp em","Chờ KT xác nhận công nợ":"anh/chị gửi hóa đơn/đối chiếu công nợ giúp em"};
 const tdMsg=g=>`Chào anh/chị ${g.k}, về ${g.a.length>1?"các đơn":"đơn"} ${g.a.map(t=>t.code).join(", ")}: ${(g.a.every(t=>t.step===g.a[0].step)&&TD_ASK[g.a[0].step])||"anh/chị cập nhật tình trạng giúp em"}. Em cảm ơn ạ!`;
@@ -4842,7 +4843,7 @@ function renderToday(){
   const m0=$("#main");m0.style.minHeight=_v.h+"px";try{renderToday0()}finally{scrollTo(_v.x,_v.y);requestAnimationFrame(()=>{m0.style.minHeight=""});setTimeout(()=>{m0.style.minHeight=""},250)}
 }
 function renderToday0(){
-  tdLoadMrp();tdBatch=new Map();
+  tdLoadMrp();tdBatch=new Map();tdBulk=new Map();
   const d=tdCompute(),run=d.run,top=tdTop(),focus=!!store.get("qlcv:tdFocus");
   const view=store.get("qlcv:tdView")||"flow",{q0,q1,q2,q3,q4,waiting}=view==="flow"?d.f:d.m,hm=t=>new Date(t).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
   const cut=q1.slice(0,top),rest=q1.slice(top),remind=waiting.filter(t=>(t.pay?t.late:t.stuck)>=STUCK());
@@ -4876,7 +4877,8 @@ function renderToday0(){
       const stg=(arr,pfx)=>{let o="";TD_STAGE.forEach((lb,i)=>{const b=arr.filter(t=>t.wr===i);if(!b.length)return; // mỗi trạng thái: mỗi NCC một khối
         const nb=new Map();b.forEach(t=>{const g=nb.get(t.k)||{k:t.k,ts:[]};g.ts.push(t);nb.set(t.k,g)});
         const body=[...nb.values()].map(g=>tdD(view+":ncc:"+pfx+":"+i+":"+g.k,"td-grp",`<b>${esc(g.k)}</b> <span class="tag">${g.ts.length} PO</span> <span class="sub">${fmtBig(g.ts.reduce((x,t)=>x+t.amt,0))}</span>`,tdNccBar(g.ts)+ul(g.ts),true)).join("");
-        o+=tdD(view+":st:"+pfx+":"+i,"td-stage",`<b>${lb}</b> <span class="tag">${b.length}</span>`,body,true)});return o};
+        const bk=i===11?(view+":bulk:"+pfx):"";if(bk)tdBulk.set(bk,b.map(t=>t.key));
+        o+=tdD(view+":st:"+pfx+":"+i,"td-stage",`<b>${lb}</b> <span class="tag">${b.length}</span>`+(bk?` <button class="btn sm" data-tdbulk="${esc(bk)}" title="Chuyển tất cả PO trong nhóm “Đã gửi UNC” này sang Chờ nhận hàng">➜ Chờ nhận hàng (đồng loạt)</button>`:""),body,true)});return o};
       if(q===1)body+=stg(a.slice(0,top),"1")+(a.length>top?tdD(view+":more:1","td-more",`Xếp hàng chờ (${a.length-top})`,stg(a.slice(top),"1r"),false):"");else body+=stg(a,String(q));
       html+=card(q,TD_QC[q],t1,q===1?`${Math.min(top,a.length)}/${a.length}`:a.length,t2,body);
     }
@@ -4926,6 +4928,15 @@ function renderToday0(){
   m.querySelectorAll("[data-tdxong]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const t=d.tasks.find(x=>x.key===b.dataset.tdxong);if(!t)return;
     const sq=seqOf(t.sh,t.r),nx=sq[sq.indexOf(t.r.wf)+1];if(!nx||nx===WF_DONE)return;
     if(setWf(t.si,t.r,nx,"việc hôm nay")){setStatus(t.sh);updateChrome();toast(`${t.code}: ${t.step} → ${nx}`);renderToday()}});
+  m.querySelectorAll("[data-tdbulk]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();ev.preventDefault(); // chuyển đồng loạt cả nhóm “Đã gửi UNC” sang “Chờ nhận hàng”
+    if(viewOnly())return toast(VIEW_MSG,true);
+    const keys=tdBulk.get(b.dataset.tdbulk)||[],L=keys.map(k=>d.tasks.find(x=>x.key===k)).filter(t=>t&&!t.pay&&t.r.wf==="Đã gửi UNC"&&seqOf(t.sh,t.r).includes("Chờ nhận hàng"));
+    if(!L.length)return toast("Không có PO nào để chuyển.",true);
+    if(!confirm(`Chuyển ${L.length} PO từ “Đã gửi UNC” sang “Chờ nhận hàng”?
+
+`+L.slice(0,15).map(t=>t.code).join(", ")+(L.length>15?" …":"")))return;
+    let ok=0;const sh=new Set();for(const t of L){if(setWf(t.si,t.r,"Chờ nhận hàng","việc hôm nay (đồng loạt)")){ok++;sh.add(t.sh)}}
+    sh.forEach(x=>setStatus(x));updateChrome();toast(`Đã chuyển ${ok}/${L.length} PO sang Chờ nhận hàng.`);renderToday()});
   m.querySelectorAll("[data-tdnote]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const t=d.tasks.find(x=>x.key===b.dataset.tdnote);if(t){const r=b.getBoundingClientRect();tdNotePop(t,r.left,r.bottom+4,true)}});
   m.querySelectorAll("[data-tdadd]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const t=d.tasks.find(x=>x.key===b.dataset.tdadd);if(t)tdAddMenu(b,t)});
   m.querySelectorAll("[data-tdwake]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const st=tdRun();delete st.ov[b.dataset.tdwake];store.set("qlcv:tdRun",st);bump();renderToday()});
@@ -6639,7 +6650,8 @@ async function openFinRep(){
   const remCfg=()=>{const c=store.get(REM_KEY)||{};c.end=c.end==null?"Em cảm ơn.":c.end;c.g=c.g||{};c.sent=c.sent||{};return c};
   const REM_PATH=()=>ktnhDir()+"pay-rem-config.json";
   let remSaveT=null;
-  const remStore=c=>{store.set(REM_KEY,c);if(!ghReady())return;clearTimeout(remSaveT); // lưu cấu hình lên git (gộp nhiều lần gõ liên tiếp)
+  const remStore=c=>{if(viewOnly())return; // máy chỉ xem: không sửa cấu hình/tick nhắc nhở
+    store.set(REM_KEY,c);if(!ghReady())return;clearTimeout(remSaveT); // lưu cấu hình lên git (gộp nhiều lần gõ liên tiếp)
     remSaveT=setTimeout(async()=>{try{await ghPutPath(REM_PATH(),new TextEncoder().encode(JSON.stringify({end:c.end,g:c.g,sent:c.sent||{}},null,1)),"Dashboard: lưu cấu hình nhắc nhở PAY")}catch(e){toast("Chưa lưu được cấu hình nhắc nhở lên GitHub: "+e.message+" (đã lưu trên máy này).",true)}},1200)};
   async function remLoad(){if(!ghReady())return;try{const d=await ghFetchPath(REM_PATH(),"ktnh:remcfg");if(d&&d.buf){const j=JSON.parse(new TextDecoder().decode(d.buf));if(j&&typeof j==="object"){store.set(REM_KEY,{end:j.end,g:j.g||{},sent:j.sent||{}});if(remBuilt){remBuilt=false;remFill()}}}}catch(e){}}
   const remVal=(c,g,k)=>c.g[g.id]&&c.g[g.id][k]!=null?c.g[g.id][k]:g[k];
@@ -6692,6 +6704,8 @@ async function openFinRep(){
   }
   function remFill(){
     if(m.querySelector("#fRem").hidden)return;if(!remBuilt)remBuild();
+    {const ro=viewOnly(),bx=m.querySelector("#fRem");bx.querySelectorAll("[data-g] input[data-k],#rEnd,#rReset").forEach(e=>{e.disabled=ro});
+      let nt=bx.querySelector("#rRo");if(ro&&!nt){nt=document.createElement("div");nt.id="rRo";nt.className="sub";nt.style.cssText="margin:0 0 8px;color:#b45309;font-weight:700";nt.textContent="👁 Máy đang ở chế độ chỉ xem: xem, sắp xếp và sao chép tin nhắn/ảnh được, không sửa được cấu hình và tick “đã gửi UNC”. Nhập mã PIN để sửa.";bx.prepend(nt)}else if(!ro&&nt)nt.remove()}
     const c=remCfg(),td=remTd(),R=finRows().filter(x=>!x.man&&!x.paid&&(!finSt.co||(x.code||"?")===finSt.co)&&(!finSt.cu||x.cu===finSt.cu));
     // NCC “thanh toán trước” = Phân loại “Đơn hàng” ở tab Công nợ NCC: được xếp lên đầu mỗi bảng nhắc
     const NS=nccSheets(),dsIt=NS?NS.ds.rows.filter(r=>r.v[NS.nc.idx]!=null&&String(r.v[NS.nc.idx]).trim()).map(r=>({name:String(r.v[NS.nc.idx]).trim(),row:r})):[],dsCa=new Map(dsIt.map(it=>[it,NCC.cands(it.name)])),preMemo=new Map();
@@ -6724,7 +6738,7 @@ async function openFinRep(){
       box.querySelector("#rm-"+g.id).textContent=L.length?[remVal(c,g,"xh"),remVal(c,g,"act"),L.map(o=>o.x.no||o.x.id).join(", "),tt,c.end].map(v=>String(v||"").trim()).filter(Boolean).join(" "):"";
       const head=["Số PAY","Người thụ hưởng","Số tiền","Nguồn TT",...(g.unc?["Ngày làm DNTT"]:[]),g.id==="tp"?"Ngày làm đề nghị":g.unc?"Ngày chuyển tiền":"Số ngày trễ"],rows=L.map(o=>[o.x.no||String(o.x.id),o.x.ncc,fmtN(o.x.amt),o.x.code||"",...(g.unc?[dd(o.x.req)]:[]),g.id==="tp"?dd(o.x.req):g.unc?(o.dt||"")+" ("+o.d+" ngày)":o.d+" ngày"]);
       remData[g.id]={head,rows};
-      box.querySelector("#rt-"+g.id).innerHTML=L.length?`<thead><tr>${head.map((h,i)=>`<th data-sk="${(g.unc?["no","ncc","amt","code","req","last"]:["no","ncc","amt","code","last"])[i]}">${esc(h)}</th>`).join("")}${g.unc?"<th>Đã gửi UNC</th>":""}</tr></thead><tbody>`+L.map((o,i)=>`<tr${g.unc&&c.sent[o.nn]?' style="opacity:.55"':""}><td><a href="${FIN_LINK}${esc(o.x.id)}" target="_blank" rel="noopener">${esc(o.x.no||o.x.id)}</a></td>${rows[i].slice(1).map((v,j)=>`<td${j===1?' style="text-align:right"':""}>${esc(v)}</td>`).join("")}${g.unc?`<td style="text-align:center"><input type="checkbox" data-sent="${esc(o.nn)}" ${c.sent[o.nn]?"checked":""} title="Tick khi đã gửi UNC: phiếu sẽ không còn hiện trong bảng nhắc"></td>`:""}</tr>`).join("")+`</tbody>`:"";
+      box.querySelector("#rt-"+g.id).innerHTML=L.length?`<thead><tr>${head.map((h,i)=>`<th data-sk="${(g.unc?["no","ncc","amt","code","req","last"]:["no","ncc","amt","code","last"])[i]}">${esc(h)}</th>`).join("")}${g.unc?"<th>Đã gửi UNC</th>":""}</tr></thead><tbody>`+L.map((o,i)=>`<tr${g.unc&&c.sent[o.nn]?' style="opacity:.55"':""}><td><a href="${FIN_LINK}${esc(o.x.id)}" target="_blank" rel="noopener">${esc(o.x.no||o.x.id)}</a></td>${rows[i].slice(1).map((v,j)=>`<td${j===1?' style="text-align:right"':""}>${esc(v)}</td>`).join("")}${g.unc?`<td style="text-align:center"><input type="checkbox" data-sent="${esc(o.nn)}" ${c.sent[o.nn]?"checked":""} ${viewOnly()?"disabled":""} title="Tick khi đã gửi UNC: phiếu sẽ không còn hiện trong bảng nhắc"></td>`:""}</tr>`).join("")+`</tbody>`:"";
       if(L.length)sortHead(box.querySelector("#rt-"+g.id),rs,remFill);
       if(g.unc){const sw=box.querySelector("#rShowSent");sw.checked=remShowSent;sw.onchange=()=>{remShowSent=sw.checked;remFill()};
         box.querySelectorAll("#rt-unc [data-sent]").forEach(ch=>ch.onchange=()=>{const cc=remCfg();if(ch.checked)cc.sent[ch.dataset.sent]=new Date().toISOString().slice(0,10);else delete cc.sent[ch.dataset.sent];remStore(cc);remFill()})}
