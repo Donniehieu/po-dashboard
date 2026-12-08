@@ -5215,14 +5215,14 @@ function renderTabs(){
   if(state.sheets.some(s=>s.wf)){const dn=dueTtRows().rows.length;items.push({r:2,h:`<button data-i="duett" class="${on("duett")}" title="PO công nợ của NCC sắp / đã đến hạn thanh toán (hạn = ngày nhập kho + số ngày công nợ của NCC)">⏰ Đến hạn TT<span class="n">${dn}</span></button>`})}
   items.push({r:12,h:`<button data-i="clock" class="${on("clock")}">🕐 Đồng hồ</button>`}); // gom vào “Khác”
   items.push({r:11.5,h:`<button data-i="ctien" class="${on("ctien")}" title="Bảng chuyển tiền (sheet CHUYEN_TIEN, đọc qua Apps Script riêng)">💸 Chuyển tiền</button>`});
-  {const nu=notifUnread();items.push({r:5.95,h:`<button data-i="notif" class="${on("notif")}">🔔 Thông báo<span class="n" id="notifBadge" ${nu?"":"hidden"}>${nu}</span></button>`})}
+  {const nu=notifUnread();items.push({r:11.6,h:`<button data-i="notif" class="${on("notif")}">🔔 Thông báo<span class="n" id="notifBadge" ${nu?"":"hidden"}>${nu}</span></button>`})}
   state.sheets.forEach((s,i)=>items.push({r:rankSheet(s),h:`<button data-i="${i}" class="${on(i)}">${esc(s.name)}<span class="n">${s.rows.length}</span></button>`}));
   if(!state.nsSheet&&state.sheets.length)items.push({r:13,h:`<button data-i="nsload" title="Dữ liệu từ NetSuite (file riêng Netsuite_data.xlsx, tải khi bấm lần đầu)">📊 Netsuite Data</button>`});
   // Tab hay dùng nằm trên thanh; tab ít dùng gom vào “Khác ▾” cho thanh gọn (chọn một tab trong đó thì nút “Khác” hiện tên tab đang mở)
   if(VIEW_TABS&&!EDIT){const keyOfH=h=>{const m=/data-i="([^"]+)"/.exec(h);return m?(/^\d+$/.test(m[1])?tabKeyOf(+m[1]):tabKeyOf(m[1])):""};
     for(let k=items.length-1;k>=0;k--)if(!VIEW_TABS.includes(keyOfH(items[k].h)))items.splice(k,1);
     if(items.length&&!tabAllowed(state.active)){const m=/data-i="([^"]+)"/.exec(items.slice().sort((a,b)=>a.r-b.r)[0].h);if(m)state.active=/^\d+$/.test(m[1])?+m[1]:m[1]}} // tab đang mở không được phép: chuyển sang tab đầu tiên được phép
-  const MINOR=new Set([6,7,10,11,11.5,12,13,20]),all=items.map((x,k)=>({...x,k})).sort((a,b)=>a.r-b.r||a.k-b.k),main=all.filter(x=>!MINOR.has(x.r)),minor=all.filter(x=>MINOR.has(x.r));
+  const MINOR=new Set([6,7,10,11,11.5,11.6,12,13,20]),all=items.map((x,k)=>({...x,k})).sort((a,b)=>a.r-b.r||a.k-b.k),main=all.filter(x=>!MINOR.has(x.r)),minor=all.filter(x=>MINOR.has(x.r));
   const minorOn=minor.find(x=>/class="on"/.test(x.h)),lbl=h=>h.replace(/<span class="n">[^<]*<\/span>/,"").replace(/<[^>]+>/g,"").trim();
   t.innerHTML=main.map(x=>x.h).join("")+(minor.length?`<button type="button" class="tmore ${minorOn?"on":""}" id="tMore" aria-haspopup="true">${minorOn?esc(lbl(minorOn.h)):"Khác"} ▾</button>`:"");
   let mn=$("#tmenu");if(!mn){mn=document.createElement("div");mn.id="tmenu";mn.className="tmenu";document.body.appendChild(mn)}
@@ -6644,7 +6644,7 @@ async function openFinRep(){
   async function remLoad(){if(!ghReady())return;try{const d=await ghFetchPath(REM_PATH(),"ktnh:remcfg");if(d&&d.buf){const j=JSON.parse(new TextDecoder().decode(d.buf));if(j&&typeof j==="object"){store.set(REM_KEY,{end:j.end,g:j.g||{}});if(remBuilt){remBuilt=false;remFill()}}}}catch(e){}}
   const remVal=(c,g,k)=>c.g[g.id]&&c.g[g.id][k]!=null?c.g[g.id][k]:g[k];
   const remTd=()=>{const d=new Date(Date.now()+7*36e5);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())};
-  let remBuilt=false;const remData={};
+  let remBuilt=false;const remData={},remSort={};
   function remBuild(){
     const box=m.querySelector("#fRem"),c=remCfg();
     box.innerHTML=`<div class="sub" style="margin:8px 0 10px">Lấy các phiếu <b>chưa thanh toán</b> theo bộ lọc <b>công ty</b> và <b>người lập</b> đang chọn ở trên (mặc định: Nguyễn Đức Hiếu). Phiếu đạt số ngày dừng ở chặng đó thì vào danh sách. Tin nhắn = <b>{xưng hô} {cụm từ hành động} {số PAY} {tình trạng} {lời kết}</b>. Trong ô tình trạng dùng <code>{n}</code> số phiếu, <code>{tong}</code> tổng tiền, <code>{ngay}</code> số ngày lâu nhất.</div>
@@ -6693,8 +6693,13 @@ async function openFinRep(){
   function remFill(){
     if(m.querySelector("#fRem").hidden)return;if(!remBuilt)remBuild();
     const c=remCfg(),td=remTd(),R=finRows().filter(x=>!x.man&&!x.paid&&(!finSt.co||(x.code||"?")===finSt.co)&&(!finSt.cu||x.cu===finSt.cu));
+    // NCC “thanh toán trước” = Phân loại “Đơn hàng” ở tab Công nợ NCC: được xếp lên đầu mỗi bảng nhắc
+    const NS=nccSheets(),dsIt=NS?NS.ds.rows.filter(r=>r.v[NS.nc.idx]!=null&&String(r.v[NS.nc.idx]).trim()).map(r=>({name:String(r.v[NS.nc.idx]).trim(),row:r})):[],dsCa=new Map(dsIt.map(it=>[it,NCC.cands(it.name)])),preMemo=new Map();
+    const remPre=x=>{if(!NS)return 0;const k=x.ncc||"";if(preMemo.has(k))return preMemo.get(k);let v=0;
+      try{const f=NCC.find(k,dsIt,dsCa);if(f.hits.length===1&&NCC.fold(f.hits[0].row.v[NS.tc.idx]).trim()==="don hang")v=1}catch(e){}
+      preMemo.set(k,v);return v};
     for(const g of REM_G){
-      const n=+remVal(c,g,"days")||0,L=[];
+      const n=+remVal(c,g,"days")||0;let L=[];
       if(g.unc){ // phiếu có PO liên quan đang ở “Chờ gửi UNC” và số PAY đã có trong bảng Chuyển tiền (cùng điều kiện với dòng “Đã có UNC” ở Việc hôm nay)
         const um=ctUncMap(),hit=new Map();
         if(um)state.sheets.forEach(sh=>{if(!sh.wf)return;for(const r of sh.rows){if(r.wf!=="Chờ gửi UNC")continue;
@@ -6702,20 +6707,24 @@ async function openFinRep(){
         for(const x of finRows().filter(x=>!x.man&&(!finSt.co||(x.code||"?")===finSt.co)&&(!finSt.cu||x.cu===finSt.cu))){
           const nn=payNums(x.no)[0];if(!nn||!hit.has(nn))continue;
           const dt=hit.get(nn),mm=/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(dt),d=mm?Math.max(0,Math.round((td-Date.UTC(+mm[3]<100?2000+ +mm[3]:+mm[3],+mm[2]-1,+mm[1]))/864e5)):0;
-          if(d>=n)L.push({x,d,dt})}
+          if(d>=n)L.push({x,d,dt,ts:mm?Date.UTC(+mm[3]<100?2000+ +mm[3]:+mm[3],+mm[2]-1,+mm[1]):0})}
         g.noCt=!um;
       }else
       for(const x of R){if(x.st!==g.st)continue;if(g.tick===1&&x.tk==null)continue;if(g.tick===0&&x.tk!=null)continue;
         const f=g.from(x),d=f==null?0:Math.max(0,Math.round((td-f)/864e5));if(d>=n)L.push({x,d})}
-      L.sort((a,b)=>b.d-a.d);
-      const sum=L.reduce((a,o)=>a+o.x.amt,0),mx=L.length?L[0].d:0,box=m.querySelector("#fRem");
+      L.forEach(o=>o.pre=remPre(o.x));
+      L.sort((a,b)=>b.pre-a.pre||b.d-a.d); // mặc định: NCC thanh toán trước lên đầu, rồi số ngày trễ nhiều nhất
+      const rs=remSort[g.id]||(remSort[g.id]={k:"",dir:1});
+      L=sortBy(L,{no:o=>o.x.no||o.x.id,ncc:o=>o.x.ncc,amt:o=>o.x.amt,code:o=>o.x.code||"",last:o=>g.id==="tp"?(o.x.req||0):g.unc?o.ts:o.d},rs);
+      const sum=L.reduce((a,o)=>a+o.x.amt,0),mx=L.reduce((a,o)=>Math.max(a,o.d),0),box=m.querySelector("#fRem");
       box.querySelector("#rc-"+g.id).textContent=L.length+" phiếu";
       box.querySelector("#rs-"+g.id).textContent=g.unc&&g.noCt?"chưa có dữ liệu bảng Chuyển tiền (mở tab Chuyển tiền để tải)":L.length?`tổng ${fmtN(sum)} đ · lâu nhất ${mx} ngày`:"không có phiếu đạt ngưỡng";
       const tt=String(remVal(c,g,"tt")).replace(/\{n\}/g,L.length).replace(/\{tong\}/g,fmtN(sum)).replace(/\{ngay\}/g,mx);
       box.querySelector("#rm-"+g.id).textContent=L.length?[remVal(c,g,"xh"),remVal(c,g,"act"),L.map(o=>o.x.no||o.x.id).join(", "),tt,c.end].map(v=>String(v||"").trim()).filter(Boolean).join(" "):"";
-      const head=["Số PAY","Người thụ hưởng","Số tiền","Nguồn TT",g.id==="tp"?"Ngày làm đề nghị":g.unc?"Ngày chuyển tiền":"Số ngày trễ"],rows=L.map(o=>[o.x.no||String(o.x.id),o.x.ncc,fmtN(o.x.amt),o.x.code||"",g.id==="tp"?dd(o.x.req):g.unc?(o.dt||"")+" ("+o.d+" ngày)":o.d+" ngày"]);
+      const head=["Số PAY","Người thụ hưởng","Số tiền","Nguồn TT",g.id==="tp"?"Ngày làm đề nghị":g.unc?"Ngày chuyển tiền":"Số ngày trễ"],rows=L.map(o=>[o.x.no||String(o.x.id),o.x.ncc+(o.pre?" ★TT trước":""),fmtN(o.x.amt),o.x.code||"",g.id==="tp"?dd(o.x.req):g.unc?(o.dt||"")+" ("+o.d+" ngày)":o.d+" ngày"]);
       remData[g.id]={head,rows};
-      box.querySelector("#rt-"+g.id).innerHTML=L.length?`<thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>`+L.map((o,i)=>`<tr><td><a href="${FIN_LINK}${esc(o.x.id)}" target="_blank" rel="noopener">${esc(o.x.no||o.x.id)}</a></td>${rows[i].slice(1).map((v,j)=>`<td${j===1?' style="text-align:right"':""}>${esc(v)}</td>`).join("")}</tr>`).join("")+`</tbody>`:"";
+      box.querySelector("#rt-"+g.id).innerHTML=L.length?`<thead><tr>${head.map((h,i)=>`<th data-sk="${["no","ncc","amt","code","last"][i]}">${esc(h)}</th>`).join("")}</tr></thead><tbody>`+L.map((o,i)=>`<tr><td><a href="${FIN_LINK}${esc(o.x.id)}" target="_blank" rel="noopener">${esc(o.x.no||o.x.id)}</a></td>${rows[i].slice(1).map((v,j)=>`<td${j===1?' style="text-align:right"':""}>${esc(v)}</td>`).join("")}</tr>`).join("")+`</tbody>`:"";
+      if(L.length)sortHead(box.querySelector("#rt-"+g.id),rs,remFill);
     }
   }
   m.querySelector("#fTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{const rem=b.dataset.v==="rem";
