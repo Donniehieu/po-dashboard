@@ -306,9 +306,32 @@
      Lấy số phiếu kho (vd. KDQ/IN/00398) trên màn hình, ghép vào mẫu tin, sao chép vào bộ nhớ tạm và mở cuộc trò chuyện Zalo của Thủ kho
      tương ứng (theo đầu số phiếu: KDQ, KPH…). Người dùng dán (Ctrl+V) và bấm Gửi. Danh sách Thủ kho và mẫu tin lưu trong trình duyệt này. */
   const ZALO_KEY = "zalo_keepers_v1";
-  const ZALO_DEFAULT_TPL = "Chị ơi, kiểm đếm và nhập giúp em phiếu kho này {phieu}";
-  const ZALO_TPL_BY_PREFIX = { "KR&D": "Em ơi, kiểm tra và nhập kho cho anh phiếu {}" }; // mẫu riêng theo đầu số phiếu kho; {} hoặc {phieu} = số phiếu
-  const loadZalo = () => { const z = st.get(ZALO_KEY, null); return z && Array.isArray(z.keepers) ? { tpl: z.tpl || ZALO_DEFAULT_TPL, keepers: z.keepers, app: !!z.app } : { tpl: ZALO_DEFAULT_TPL, keepers: [], app: false }; };
+  /* Cấu trúc tin: {xưng hô, } {hành động} {số phiếu} {- tên NCC} {- mặt hàng đầu tiên ở tab Hoạt động}. Cấu hình xưng hô / hành động / có kèm NCC, mặt hàng ngay trên khung công cụ. */
+  const ZALO_DEF = { xh: "Chị ơi", act: "kiểm đếm và nhập giúp em phiếu", ncc: true, item: true };
+  const ZALO_BY_PREFIX = { "KR&D": { xh: "Em ơi", act: "kiểm tra và nhập kho cho anh phiếu" } }; // mặc định riêng theo đầu số phiếu kho (chỉ dùng khi chưa tự cài xưng hô / hành động)
+  const loadZalo = () => { const z = st.get(ZALO_KEY, null) || {}; return { keepers: Array.isArray(z.keepers) ? z.keepers : [], app: !!z.app, xh: z.xh == null ? null : z.xh, act: z.act == null ? null : z.act, ncc: z.ncc !== false, item: z.item !== false }; };
+  const saveZaloPart = (o) => { const z = st.get(ZALO_KEY, null) || {}; st.set(ZALO_KEY, Object.assign({ keepers: [], app: false }, z, o)); };
+  const cleanCell = (t) => String(t || "").replace(/\s+/g, " ").trim().replace(/^\[[^\]]*\]\s*/, "");
+  function fieldText(name) { // giá trị hiển thị của một trường Odoo (ô nhập hoặc chữ), bỏ mã [XXX] ở đầu
+    const e = $('[name="' + name + '"]'); if (!e) return "";
+    const i = e.matches("input,textarea") ? e : e.querySelector("input,textarea");
+    return cleanCell(i ? i.value : e.textContent);
+  }
+  function firstItem() { // mặt hàng đầu tiên ở tab Hoạt động (danh sách dòng chuyển kho)
+    const c = $('td[name="product_id"], td[data-name="product_id"]', $('[name="move_ids_without_package"], [name="move_ids"]') || document);
+    return c ? cleanCell(c.textContent) : "";
+  }
+  function pickingInfo() { return { ncc: fieldText("partner_id"), item: firstItem() }; }
+  function zaloText(name, z) { // ghép tin theo cấu trúc
+    z = z || loadZalo();
+    const d = Object.assign({}, ZALO_DEF, ZALO_BY_PREFIX[name.split("/")[0].toUpperCase()] || {});
+    const xh = z.xh == null ? d.xh : z.xh, act = z.act == null ? d.act : z.act, inf = pickingInfo();
+    const head = [String(xh).trim().replace(/[,\s]+$/, ""), String(act).trim()].filter(Boolean);
+    let t = (head.length === 2 ? head[0] + ", " + head[1] : head[0] || "") + " " + name;
+    if (z.ncc && inf.ncc) t += " - " + inf.ncc;
+    if (z.item && inf.item) t += " - " + inf.item;
+    return t.trim();
+  }
   function pickingName() { // số phiếu kho đang mở (chỉ khi là phiếu kho: có tên dạng KDQ/IN/00398 và các trường loại điều chuyển, kho đích)
     const n = $('[name="name"]'); const t = n ? n.textContent.trim() : "";
     if (!/^[^\s\/]{2,12}\/[^\s\/]{1,12}\/\d{3,}(\s*-\s*\d+)?$/.test(t)) return ""; // đầu số có thể chứa ký tự như & (KR&D/IN/00033) // kể cả phiếu giao một phần/đơn nối tiếp: KDS/IN/00666 - 1
@@ -350,8 +373,7 @@
     zaloBusy = Date.now();
     const k = keeperFor(name);
     if (!k) { msg("Chưa có Zalo của Thủ kho cho phiếu " + name + ". Hãy nhập ở hộp vừa mở.", true); return zaloSettings(name.split("/")[0]); }
-    const tplZ = ZALO_TPL_BY_PREFIX[name.split("/")[0].toUpperCase()] || loadZalo().tpl;
-    const text = tplZ.split("{phieu}").join(name).split("{}").join(name);
+    const text = zaloText(name);
     const ok = await copyText(text);
     const url = zaloUrl(k.zalo), isLink = /^https:\/\//i.test(String(k.zalo || "").trim());
     const phone = isLink ? "" : String(k.zalo || "").replace(/[^\d]/g, "");
@@ -379,21 +401,20 @@
     m.innerHTML = '<div style="background:#fff;color:#222;border-radius:12px;padding:18px 20px;width:min(560px,94vw);box-shadow:0 10px 40px rgba(0,0,0,.35)"><div style="font-size:15px;font-weight:700;margin-bottom:8px">💬 Zalo Thủ kho (phiếu kho)</div>' +
       '<div style="margin-bottom:6px;color:#555">Mỗi dòng: đầu số phiếu kho (KDQ, KPH… để trống hoặc * = dùng cho mọi phiếu), tên, và số điện thoại đã đăng ký Zalo hoặc liên kết zalo.me (nhóm). Không có số: chỉ ghi tên và để trống ô số, dùng chat cũ trên Zalo Web. Dữ liệu chỉ lưu trong trình duyệt này.</div>' +
       '<div class="rows"></div><button class="add" style="padding:5px 10px;border:1px solid #888;border-radius:6px;background:#f5f5f5;cursor:pointer;margin-bottom:10px">＋ Thêm Thủ kho</button>' +
-      '<div style="margin-bottom:4px;font-weight:600">Mẫu tin nhắn <small style="font-weight:400;color:#666">({phieu} = số phiếu kho)</small></div><textarea class="tpl" rows="2" style="width:100%;padding:6px;border:1px solid #bbb;border-radius:6px;font:inherit"></textarea>' +
+      '<div style="margin-bottom:4px;color:#555">Nội dung tin nhắn (xưng hô, hành động, kèm NCC / mặt hàng) chỉnh trực tiếp ở khung công cụ bên phải trang phiếu kho.</div>' +
       '<label style="display:flex;gap:6px;align-items:flex-start;margin-top:10px"><input type="checkbox" class="zapp" style="margin-top:3px"><span><b>Dùng ứng dụng Zalo trên máy</b> (thay cho Zalo Web): mở trang <i>zalo.me</i> của Thủ kho và tự bấm “Nhắn tin” để ứng dụng mở đúng cuộc trò chuyện; tin đã được sao chép sẵn, bạn bấm vào ô chat, <b>Ctrl+V</b>, kiểm tra rồi Enter. Cần ghi <b>số điện thoại hoặc liên kết</b> của Thủ kho.</span></label>' +
       '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="cancel" style="padding:7px 14px;border:1px solid #888;border-radius:8px;background:#f5f5f5;cursor:pointer;font:inherit">Hủy</button><button class="save" style="padding:7px 16px;border:0;border-radius:8px;background:#1565c0;color:#fff;cursor:pointer;font:inherit;font-weight:700">Lưu</button></div></div>';
     document.body.appendChild(m);
     const host = m.querySelector(".rows"), draw = () => { host.innerHTML = rows.map(rowHtml).join(""); };
     const sync = () => host.querySelectorAll(".zr").forEach((el) => { const r = rows[+el.dataset.i]; if (r) { r.prefix = el.querySelector(".p").value; r.name = el.querySelector(".n").value; r.zalo = el.querySelector(".z").value; } });
-    draw(); m.querySelector(".tpl").value = z.tpl; m.querySelector(".zapp").checked = !!z.app;
+    draw(); m.querySelector(".zapp").checked = !!z.app;
     host.onclick = (e) => { const b = e.target.closest(".x"); if (!b) return; sync(); rows.splice(+b.closest(".zr").dataset.i, 1); if (!rows.length) rows.push({ prefix: "", name: "", zalo: "" }); draw(); };
     m.querySelector(".add").onclick = () => { sync(); rows.push({ prefix: "", name: "", zalo: "" }); draw(); };
     m.querySelector(".cancel").onclick = () => m.remove();
     m.querySelector(".save").onclick = () => {
       sync();
       const keepers = rows.filter((r) => zaloUrl(r.zalo) || String(r.name || "").trim()).map((r) => ({ prefix: String(r.prefix || "").trim(), name: String(r.name || "").trim(), zalo: String(r.zalo || "").trim() }));
-      const tpl = m.querySelector(".tpl").value.trim() || ZALO_DEFAULT_TPL;
-      st.set(ZALO_KEY, { tpl, keepers, app: m.querySelector(".zapp").checked }); m.remove(); msg("Đã lưu " + keepers.length + " Thủ kho. Bấm “💬 Nhắn Zalo thủ kho” để gửi.");
+      saveZaloPart({ keepers, app: m.querySelector(".zapp").checked }); m.remove(); msg("Đã lưu " + keepers.length + " Thủ kho. Bấm “💬 Nhắn Zalo thủ kho” để gửi.");
     };
   }
   /* ---------- Sau khi bấm “Gửi” (gửi đề nghị thanh toán): hỏi có in “Đề nghị thanh toán” không ----------
@@ -722,6 +743,7 @@
     box.innerHTML = `<div class="h"><span>💳 Tự điền thụ hưởng</span><span class="cnt"></span></div><div class="b">
 <button class="p" data-a="fill">✨ Tự điền cho phiếu này</button>
 <div class="r zl" style="display:none"><button class="p" data-a="zalo" title="Sao chép tin nhắn kèm số phiếu kho và mở Zalo của Thủ kho (bạn dán và bấm Gửi)" style="padding:10px;font-size:14px">💬 Nhắn Zalo thủ kho</button><button data-a="zalocfg" title="Cài đặt Zalo Thủ kho và mẫu tin" style="flex:0 0 40px">⚙</button></div>
+<div class="zl zc" style="display:none"><div class="r"><input class="zxh" placeholder="Xưng hô (vd: Chị ơi)" title="Xưng hô, dấu phẩy tự thêm" style="flex:1;min-width:0;padding:5px"><input class="zact" placeholder="Hành động (vd: kiểm đếm và nhập giúp em phiếu)" title="Hành động, đứng trước số phiếu" style="flex:2;min-width:0;padding:5px"></div><div class="r"><label><input type="checkbox" class="zncc"> kèm tên NCC</label><label><input type="checkbox" class="zitem"> kèm mặt hàng đầu</label></div><div class="zpv" style="font-size:12px;color:#444;background:#f3f6fb;border-radius:6px;padding:5px 7px"></div></div>
 <button data-a="invoice" title="PO ở bước Chờ KT xác nhận công nợ: gõ sẵn tin @tag kế toán xác nhận hóa đơn (Dung Quất: Nguyễn Thị Mai, Phúc Hà: Tống Sỹ Xuân Trường)">💬 Nhắc KT xác nhận hóa đơn (PO)</button>
 <select class="tpl" style="display:block"><option value="">— Chọn mẫu tin nhắn có sẵn —</option>${TPL.map((t) => `<option value="${t.key}">${xe(t.label)}</option>`).join("")}</select>
 <button data-a="tpl-send" title="Gõ sẵn mẫu đã chọn (@tag + nội dung) vào ô Gửi tin">✉ Gõ mẫu đã chọn</button>
@@ -763,6 +785,17 @@
         msg(`Đã nạp ${items.length} dòng: thêm ${add}, cập nhật ${upd}.` + (miss ? `\nLưu ý: ${miss} NCC chưa có số tài khoản.` : ""));
       } catch (e) { msg("Lỗi đọc file: " + e.message, true); }
     };
+    const zq = (c) => box.querySelector(c);
+    window.zaloPanelSync = () => { // đổ cấu hình đang lưu vào các ô trên khung (không ghi đè khi đang gõ)
+      const z = loadZalo(), name = pickingName(), d = Object.assign({}, ZALO_DEF, ZALO_BY_PREFIX[(name.split("/")[0] || "").toUpperCase()] || {});
+      const xh = zq(".zxh"), act = zq(".zact");
+      if (document.activeElement !== xh) xh.value = z.xh == null ? d.xh : z.xh;
+      if (document.activeElement !== act) act.value = z.act == null ? d.act : z.act;
+      zq(".zncc").checked = z.ncc; zq(".zitem").checked = z.item;
+      zq(".zpv").textContent = name ? "Xem trước: " + zaloText(name, z) : "";
+    };
+    const zSave = () => { saveZaloPart({ xh: zq(".zxh").value, act: zq(".zact").value, ncc: zq(".zncc").checked, item: zq(".zitem").checked }); zaloPanelSync(); };
+    ["input", "change"].forEach((ev) => box.addEventListener(ev, (e) => { if (e.target.matches(".zxh,.zact,.zncc,.zitem")) zSave(); }));
     box.onclick = (e) => {
       const a = e.target.closest("button")?.dataset.a; if (!a) return;
       if (a === "fill") runFill();
@@ -789,7 +822,8 @@
     ui.box.querySelectorAll('[data-a="fill"],[data-a="tpl"],[data-a="up"],[data-a="exp"],[data-a="clr"],.ov,.au,.ff').forEach((e) => { const t = e.closest("label,.r") || e; t.style.display = fill ? "" : "none"; });
     ui.box.querySelectorAll('[data-a="remind"],[data-a="unc"],[data-a="unc-zalo"]').forEach((e) => { const t = e.closest("label,.r") || e; t.style.display = rec ? "" : "none"; });
     const pk = isPicking();
-    ui.box.querySelector(".zl").style.display = pk ? "" : "none"; // phiếu kho: hiện nút nhắn Zalo thủ kho
+    ui.box.querySelectorAll(".zl").forEach((e) => (e.style.display = pk ? "" : "none")); // phiếu kho: hiện nút nhắn Zalo thủ kho + cấu hình nội dung
+    if (pk) zaloPanelSync();
     ui.box.querySelector('[data-a="invoice"]').style.display = rec || pk ? "none" : "";
     if (!fill) ui.pick.style.display = "none";
   }
