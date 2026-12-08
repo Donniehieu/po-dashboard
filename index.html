@@ -4806,7 +4806,8 @@ function tdLiteHtml(d){
     [...by].sort((x,y)=>x[0]-y[0]).forEach(([i,b])=>{ // mỗi trạng thái: mỗi NCC một khối (thứ tự theo mức ưu tiên đã sắp)
       const nb=new Map();b.forEach(t=>{const g=nb.get(t.k)||{k:t.k,ts:[]};g.ts.push(t);nb.set(t.k,g)});
       const body=[...nb.values()].map(g=>tdD("lite:ncc:"+pfx+":"+i+":"+g.k,"td-grp",`<b>${esc(g.k)}</b> <span class="tag">${g.ts.length} PO</span> <span class="sub">${fmtBig(g.ts.reduce((a,t)=>a+t.amt,0))}</span>`,tdNccBar(g.ts)+`<ul class="attn">`+g.ts.map(t=>tdRow(LT(t),extraf?extraf(t):"")).join("")+`</ul>`,true)).join("");
-      o+=tdD("lite:st:"+pfx+":"+i,"td-stage",`<b>${gl(i)}</b> <span class="tag">${b.length}</span>`,body,true)});return o};
+      const bk=i===11?("lite:bulk:"+pfx):"";if(bk)tdBulk.set(bk,b.map(t=>t.key));
+      o+=tdD("lite:st:"+pfx+":"+i,"td-stage",`<b>${gl(i)}</b> <span class="tag">${b.length}</span>`+(bk?` <button class="btn sm" data-tdbulk="${esc(bk)}" title="Chuyển tất cả PO trong nhóm “Đã gửi UNC” này sang Chờ nhận hàng">➜ Chờ nhận hàng (đồng loạt)</button>`:""),body,true)});return o};
   const cmp=(a,b)=>gk(a)-gk(b)||b.late-a.late||b.im-a.im||b.score-a.score;
   const upTo=(t,x)=>{const sq=seqOf(t.sh,t.r),k=sq.indexOf(t.step);return k>=0&&k<=sq.indexOf(x)}; // từ đầu quy trình tới bước x (gồm x)
   const A0=d.tasks.filter(t=>!t.pay&&upTo(t,"Chờ nhận hàng")).sort(cmp),A=A0.filter(t=>!zz(t));
