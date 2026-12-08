@@ -5898,7 +5898,7 @@ function renderDyn(sh,keep,anchor){
   morphInto(dyn,html); // chỉ cập nhật phần thay đổi
   // sự kiện
   dyn.querySelectorAll(".bar").forEach(b=>b.onclick=()=>{const c=b.dataset.c,v=b.dataset.v;if(u.filters[c]===v)delete u.filters[c];else u.filters[c]=v;u.shown=100;renderDyn(sh)});
-  dyn.querySelectorAll("[data-cardtog]").forEach(h=>h.onclick=()=>{u.cardc=u.cardc||{};const k=h.dataset.cardtog;u.cardc[k]=!u.cardc[k];renderDyn(sh)});
+  dyn.querySelectorAll("[data-cardtog]").forEach(h=>h.onclick=()=>{u.cardc=u.cardc||{};const k=h.dataset.cardtog,v=!u.cardc[k];dyn.querySelectorAll("[data-cardtog]").forEach(x=>u.cardc[x.dataset.cardtog]=v);renderDyn(sh)});
   dyn.querySelectorAll("[data-chtog]").forEach(b=>b.onclick=()=>{store.set("qlcv:charts:"+sh.name,chOpen?0:1);renderDyn(sh)});
   dyn.querySelectorAll("[data-ng]").forEach(b=>b.onclick=()=>{const v=b.dataset.ng;u.noteGrp=u.noteGrp===v?null:v;u.shown=100;renderDyn(sh)});
   dyn.querySelectorAll(".tb").forEach(g=>g.onclick=()=>{const f=new Date(+g.dataset.from),t=new Date(+g.dataset.to);
@@ -5954,7 +5954,7 @@ function renderTable(sh,fr){
     <span style="display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%">${sugRows.map(r=>`<a class="chip ol" href="#" data-code="${esc(r.v[sh.title])}" style="--c:var(--ok)" title="Mở PO này trên Odoo để kiểm tra trước khi duyệt hoàn thành">${esc(r.v[sh.title])}</a>`).join("")}</span>
     <span class="grow"></span><button class="btn sm" data-sugall>Duyệt hoàn thành tất cả (${sugN})</button></div>`:"";
   let h=hint+sugBar+bulkBar(sh)+`<h2 class="sec">Chi tiết (${fmtN(rows.length)} dòng) <small class="sub" style="font-weight:500">· ${matchMedia("(pointer:coarse)").matches?"chạm":"bấm đúp"} vào ô để sửa · bấm ▾ ở tiêu đề để lọc · kéo mép phải tiêu đề để chỉnh độ rộng cột</small></h2>
-    <div class="tblbar">${sh.ext?"":`<button class="btn" data-t="add">＋ Thêm dòng</button><button class="btn" data-t="deln" ${selSet.size?"":"disabled"}>🗑 Xóa dòng đã chọn${selSet.size?" ("+selSet.size+")":""}</button>`}${sh.ext?`<button class="btn" data-t="nsref" title="Dữ liệu Netsuite được lưu sẵn trên máy này, không tự tải lại. Bấm để lấy bản mới nhất từ GitHub (khi máy khác đã cập nhật). Nguồn hiện tại: ${esc(sh.extMeta.src||"")}${sh.extMeta.ts?", lưu lúc "+new Date(sh.extMeta.ts).toLocaleString("vi-VN"):""}">↻ Làm mới từ GitHub</button>`:""}${sh.ext?`<button class="btn" data-t="nsprune" title="Cùng một Hàng hóa thì chỉ giữ dữ liệu của N đơn hàng gần nhất (mặc định 2), xóa phần còn lại. Có xem trước số dòng và hỏi xác nhận.">🧹 Dọn: giữ đơn gần nhất / hàng hóa</button>`:""}<button class="btn" data-t="imp" title="${sh.ext?"Thay TOÀN BỘ dữ liệu Netsuite bằng file Excel mới (hỏi xác nhận, có thể lưu lên GitHub)":"Nhập dữ liệu từ file Excel vào bảng này (khớp theo tên cột; có cột mã/tên thì cập nhật dòng trùng, dòng chưa có thì thêm mới)"}">⬆ Nhập Excel</button><button class="btn" data-t="xlsx">⬇ Xuất Excel (đang lọc)</button>${sh.bank?"":`<button class="btn" data-t="csv">⬇ Xuất CSV</button>`}${sh.pay&&subAllowed("ktnh")?`<button class="btn" data-t="ktnh" style="border:2px solid #e11d1d;background:#ffe9e9;color:#9b1111;font-weight:700;box-shadow:0 0 0 3px rgba(225,29,29,.15)" title="Danh sách phiếu chi (PAY) của tất cả mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất đang chờ thanh toán: tick để chọn, xuất Excel gửi KTNH">📤 Xuất cho KTNH</button>`:""}${sh.pay&&subAllowed("ftc")?`<button class="btn" data-t="ftc" title="Báo cáo PAY cho Phòng tài chính: trạng thái và số ngày dừng ở từng bước duyệt (lấy từ lịch sử phê duyệt Odoo)">📊 Báo cáo PAY (Tài chính)</button>`:""}<span class="grow"></span><button class="btn sm" data-t="cols" title="Chọn cột muốn hiện/ẩn trong bảng này (không xóa dữ liệu)">👁 Chọn cột hiển thị${hid.size?" (đang ẩn "+hid.size+")":""}</button><button class="btn sm" data-t="rzreset" title="Trả độ rộng các cột về mặc định">↔ Đặt lại độ rộng cột</button></div>
+    <div class="tblbar">${sh.ext?"":`<button class="btn" data-t="add">＋ Thêm dòng</button><button class="btn" data-t="deln" ${selSet.size?"":"disabled"}>🗑 Xóa dòng đã chọn${selSet.size?" ("+selSet.size+")":""}</button>`}${sh.ext?`<button class="btn" data-t="nsref" title="Dữ liệu Netsuite được lưu sẵn trên máy này, không tự tải lại. Bấm để lấy bản mới nhất từ GitHub (khi máy khác đã cập nhật). Nguồn hiện tại: ${esc(sh.extMeta.src||"")}${sh.extMeta.ts?", lưu lúc "+new Date(sh.extMeta.ts).toLocaleString("vi-VN"):""}">↻ Làm mới từ GitHub</button>`:""}${sh.ext?`<button class="btn" data-t="nsprune" title="Cùng một Hàng hóa thì chỉ giữ dữ liệu của N đơn hàng gần nhất (mặc định 2), xóa phần còn lại. Có xem trước số dòng và hỏi xác nhận.">🧹 Dọn: giữ đơn gần nhất / hàng hóa</button>`:""}<button class="btn" data-t="imp" title="${sh.ext?"Thay TOÀN BỘ dữ liệu Netsuite bằng file Excel mới (hỏi xác nhận, có thể lưu lên GitHub)":"Nhập dữ liệu từ file Excel vào bảng này (khớp theo tên cột; có cột mã/tên thì cập nhật dòng trùng, dòng chưa có thì thêm mới)"}">⬆ Nhập Excel</button><button class="btn" data-t="xlsx">⬇ Xuất Excel (đang lọc)</button>${sh.bank||sh.wf||sh.pay||IS_DS(sh.name)?"":`<button class="btn" data-t="csv">⬇ Xuất CSV</button>`}${sh.pay&&subAllowed("ktnh")?`<button class="btn" data-t="ktnh" style="border:2px solid #e11d1d;background:#ffe9e9;color:#9b1111;font-weight:700;box-shadow:0 0 0 3px rgba(225,29,29,.15)" title="Danh sách phiếu chi (PAY) của tất cả mọi người ở Dekko Miền Nam, TBDN Phúc Hà, Nhựa Phúc Hà Dung Quất đang chờ thanh toán: tick để chọn, xuất Excel gửi KTNH">📤 Xuất cho KTNH</button>`:""}${sh.pay&&subAllowed("ftc")?`<button class="btn" data-t="ftc" title="Báo cáo PAY cho Phòng tài chính: trạng thái và số ngày dừng ở từng bước duyệt (lấy từ lịch sử phê duyệt Odoo)">📊 Báo cáo PAY (Tài chính)</button>`:""}<span class="grow"></span><button class="btn sm" data-t="cols" title="Chọn cột muốn hiện/ẩn trong bảng này (không xóa dữ liệu)">👁 Chọn cột hiển thị${hid.size?" (đang ẩn "+hid.size+")":""}</button><button class="btn sm" data-t="rzreset" title="Trả độ rộng các cột về mặc định">↔ Đặt lại độ rộng cột</button></div>
     ${hid.size?`<div class="hidbar">Cột đang ẩn: ${sh.cols.filter(c=>hid.has(c.idx)).map(c=>`<button class="btn sm" data-showcol="${c.idx}" title="Hiện lại cột này">＋ ${esc(c.type==="flag"?"TT trước":colLabel(c))}</button>`).join("")}<button class="btn sm" data-showcol="all">Hiện tất cả</button></div>`:""}
     <div class="tablewrap ${sh.wf?"cards":""}"><table class="${sh.wf?"cardtbl":""}"><thead><tr><th title="Số thứ tự các dòng đang hiển thị (tự đánh lại 1, 2, 3… theo bộ lọc/tìm kiếm/sắp xếp hiện tại)">STT</th><th class="flag"><input type="checkbox" data-selall title="Chọn tất cả dòng đang hiện"></th>${sh.checklist?"<th class=\"flag\">Trạng thái</th>":""}`+
     cols.map(c=>{const on=u.cf[c.idx]?" on":"";const lab=c.type==="flag"?"TT trước":colLabel(c);return `<th data-s="${c.idx}" class="${c.type==="flag"?"flag":colAl(sh,c)}${sh.pay&&/^(công ty|nhà cung cấp|diễn giải)$/i.test(c.name.trim())?" hc":""}" title="${c.type==="flag"?"Tick = PO thanh toán trước (luồng có Chờ làm TT / Đã gửi UNC)":""}">${esc(lab)}${u.sort&&u.sort.i===c.idx?(u.sort.dir>0?" ▲":" ▼"):""}<button class="fb${on}" data-f="${c.idx}" title="Lọc cột này">▾</button></th>`}).join("")+`<th></th></tr></thead><tbody>`;
@@ -6790,7 +6790,7 @@ function supplierImport(){
   state.impTarget=S.dsSi;$("#fileImp").click();
 }
 /* ============ Đến hạn thanh toán: PO công nợ của NCC có hạn TT = Ngày nhập kho + Số ngày công nợ (cột ở tab Công nợ NCC) còn <= DUE_WARN ngày (kể cả đã quá hạn) ============ */
-const DUE_WARN=5;
+let DUE_WARN=Math.max(0,Math.min(365,parseInt(store.get("dueWarn"))||5)); // số ngày cảnh báo, chỉnh được ở ô trên tab Đến hạn TT
 function dueParseD(v){
   if(v instanceof Date)return isNaN(v)?null:sod(v);
   const t=String(v??"").trim();if(!t)return null;
@@ -6855,12 +6855,14 @@ function renderDueTt(){
   if(d.noDate)warns.push(`${d.noDate} PO đã nhận hết hàng nhưng chưa có “Ngày nhập kho” nên chưa tính hạn.`);
   const chip=(c,t)=>`<span class="chip" style="--c:${c}">${t}</span>`;
   setMain(`<div class="toolbar"><input type="search" id="dueq" placeholder="Tìm NCC / mã PO…" value="${esc(dueQ)}"><label class="sub" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="dueLate" ${dueOnlyLate?"checked":""}>Chỉ quá hạn</label><button class="btn sm" id="dueCloseAll" title="Thu gọn tất cả nhóm công ty và NCC">▸ Đóng các nhóm</button><button class="btn sm" id="dueOpenAll" title="Mở tất cả nhóm công ty và NCC">▾ Mở các nhóm</button><span class="sub">${L.length} PO · gom theo NCC, PO gấp nhất lên trên</span></div>
-   <div class="note" style="margin:0 0 10px">Hạn thanh toán = <b>Ngày nhập kho + Số ngày công nợ</b> của NCC (cột ở tab Công nợ NCC). PO công nợ <b>chưa có phiếu PAY/BNK</b> còn <b>≤ ${DUE_WARN} ngày</b> tới hạn (hoặc đã quá hạn) được liệt kê để làm thanh toán. Hôm nay: ${fmtD(TODAY)}.</div>
+   <div class="note" style="margin:0 0 10px">Hạn thanh toán = <b>Ngày nhập kho + Số ngày công nợ</b> của NCC (cột ở tab Công nợ NCC). PO công nợ <b>chưa có phiếu PAY/BNK</b> còn <b>≤ <input type="number" id="dueWarnN" min="0" max="365" value="${DUE_WARN}" style="width:64px;font-weight:700" title="Số ngày cảnh báo trước hạn"> ngày</b> <button class="btn sm" id="dueWarnGo" title="Áp dụng số ngày mới và lọc lại danh sách">↻ Chạy lại</button> tới hạn (hoặc đã quá hạn) được liệt kê để làm thanh toán. Hôm nay: ${fmtD(TODAY)}.</div>
    <div class="note" id="dueSelBar" style="margin:0 0 10px;position:sticky;top:0;z-index:5;border-color:var(--ok)">${dueSelHtml(d.rows)}</div>
    <div class="dbt-sum" style="margin-bottom:10px">${chip("var(--bad)",`Quá hạn ${late.length} PO · ${fmtN(sum(late))}`)} ${chip("var(--warn)",`Còn ≤ ${DUE_WARN} ngày ${soon} PO · ${fmtN(sum(d.rows)-sum(late))}`)}</div>
    ${warns.map(w=>`<div class="note" style="margin:0 0 8px;border-color:var(--warn)">⚠ ${w}</div>`).join("")}
    <div class="card scroll-x"><table class="mini duett"><thead><tr><th></th><th style="text-align:right">STT</th><th>Mã PO</th><th style="text-align:right">Giá trị</th><th>Ngày nhập kho</th><th style="text-align:right">Số ngày CN</th><th>Hạn TT</th><th>Còn lại</th><th>Tiến độ</th></tr></thead><tbody>`+
    (L.length?dueGroups(L):`<tr><td colspan="9" class="sub" style="padding:16px">Không có PO nào đến hạn thanh toán.</td></tr>`)+`</tbody></table></div>`);
+  const dwGo=()=>{const v=Math.max(0,Math.min(365,parseInt($("#dueWarnN").value)));if(isNaN(v))return;DUE_WARN=v;store.set("dueWarn",v);renderDueTt()};
+  $("#dueWarnGo").onclick=dwGo;$("#dueWarnN").onkeydown=e=>{if(e.key==="Enter")dwGo()};
   $("#dueq").oninput=e=>{dueQ=e.target.value;const p=e.target.selectionStart;renderDueTt();const n=$("#dueq");n.focus();n.setSelectionRange(p,p)};
   const redraw=()=>{renderDueTt()};
   $("#main").querySelectorAll("[data-duec]").forEach(c=>c.onchange=()=>{c.checked?dueSel.add(c.dataset.duec):dueSel.delete(c.dataset.duec);redraw()});
@@ -6941,7 +6943,7 @@ function renderClockTab(){
   clkTick();
 }
 /* ============ Chuyển tiền: đọc sheet CHUYEN_TIEN bằng tài khoản Google đang đăng nhập, thông qua loader Tampermonkey (bản 2.2.0+, chạy trên chính trang dashboard). Tải cùng lúc với đồng bộ Odoo. Dữ liệu chỉ nằm trong bộ nhớ trang, không ghi vào repo hay localStorage ============ */
-const CT_KEY="qlcv:ctien",CT={rows:null,q:"",shown:200,busy:false,err:"",at:""};
+const CT_KEY="qlcv:ctien",CT={rows:null,q:"",shown:200,busy:false,err:"",at:"",noHead:!!store.get("ctNoHead")};
 const ctCfg=()=>Object.assign({link:"",sheet:"CHUYEN_TIEN"},store.get(CT_KEY)||{});
 const ctIdOf=link=>{const l=String(link||"").trim(),m=/\/d\/([A-Za-z0-9_-]{20,})/.exec(l);return m?m[1]:(/^[A-Za-z0-9_-]{20,}$/.test(l)?l:"")};
 const ctId=()=>ctIdOf(ctCfg().link);
@@ -7041,15 +7043,29 @@ function renderCtien(){
   if(!CT.rows)body=CT.busy?`<div class="note">Đang tải dữ liệu từ Google Sheet…</div>`:(bad||`<div class="note">${ok?"Bấm “Tải lại” để lấy dữ liệu.":"Nhập link Google Sheet nguồn ở trên để bắt đầu."}</div>`);
   else{
     const head=CT.rows[0]||[],q=CT.q.toLowerCase(),all=CT.rows.slice(1),L=q?all.filter(r=>r.some(x=>String(x).toLowerCase().includes(q))):all,show=L.slice(0,CT.shown);
-    const th=head.map(h=>`<th style="background:#1a73e8;color:#fff;border:1px solid #8a8a8a;padding:6px 8px;position:sticky;top:0;white-space:nowrap">${esc(h)}</th>`).join("");
+    const th=CT.noHead?"":head.map(h=>`<th style="background:#1a73e8;color:#fff;border:1px solid #8a8a8a;padding:6px 8px;position:sticky;top:0;white-space:nowrap">${esc(h)}</th>`).join("");
     const tr=show.map(r=>`<tr>${head.map((_,i)=>`<td style="border:1px solid #bdbdbd;padding:4px 8px;white-space:nowrap;${i===2?"text-align:right":""}">${esc(r[i]??"")}</td>`).join("")}</tr>`).join("");
     body=`${bad}<div class="sub" style="margin:0 0 6px">${L.length} dòng${q?" khớp tìm kiếm":""} · cập nhật lần cuối ${esc(CT.at)} · lưu trên máy${CT.busy?" · ⏳ đang cập nhật…":""}${L.length>show.length?` · đang hiện ${show.length}`:""}</div>
-      <div style="overflow:auto;max-height:70vh"><table style="border-collapse:collapse;font-size:13px"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>
+      <div style="overflow:auto;max-height:70vh"><table style="border-collapse:collapse;font-size:13px">${CT.noHead?"":`<thead><tr>${th}</tr></thead>`}<tbody>${tr}</tbody></table></div>
       ${L.length>show.length?`<button class="btn sm" id="ctMore" style="margin-top:8px">Hiện thêm 500 dòng</button>`:""}`;
   }
-  setMain(`<div class="toolbar"><input type="search" id="ctq" placeholder="Tìm trong bảng chuyển tiền…" value="${esc(CT.q)}"><button class="btn sm" id="ctReload" ${ok?"":"disabled"}>↻ Tải lại</button></div>${cfg}${body}`);
+  setMain(`<div class="toolbar"><input type="search" id="ctq" placeholder="Tìm trong bảng chuyển tiền…" value="${esc(CT.q)}"><button class="btn sm" id="ctReload" ${ok?"":"disabled"}>↻ Tải lại</button><button class="btn sm" id="ctHead" title="Ẩn / hiện dòng tiêu đề của bảng">${CT.noHead?"👁 Hiện tiêu đề":"🙈 Ẩn tiêu đề"}</button><button class="btn sm" id="ctImp" title="Nhập bảng chuyển tiền từ file Excel (.xlsx), dòng đầu là tiêu đề. Dữ liệu nhập thay cho bản đang hiện trên máy này; lần tải lại từ Google Sheet sẽ ghi đè">⬆ Nhập Excel</button><input type="file" id="ctFile" accept=".xlsx,.xlsm" hidden><button class="btn sm" id="ctExp" ${CT.rows?"":"disabled"} title="Xuất bảng chuyển tiền (đang lọc theo ô tìm kiếm) ra file Excel .xlsx">⬇ Xuất Excel</button></div>${cfg}${body}`);
   $("#ctq").oninput=e=>{CT.q=e.target.value;CT.shown=200;const p=e.target.selectionStart;renderCtien();const n=$("#ctq");n.focus();n.setSelectionRange(p,p)};
   $("#ctReload").onclick=()=>ctLoad("manual");
+  $("#ctHead").onclick=()=>{CT.noHead=!CT.noHead;store.set("ctNoHead",CT.noHead?1:0);renderCtien()};
+  $("#ctExp").onclick=()=>{if(!CT.rows)return;const q=CT.q.toLowerCase(),all=CT.rows.slice(1),L=q?all.filter(r=>r.some(x=>String(x).toLowerCase().includes(q))):all;
+    downloadXlsx("CHUYEN_TIEN",CT.rows[0].map(String),L.map(r=>CT.rows[0].map((_,i)=>r[i]??"")),"chuyen-tien-"+new Date().toISOString().slice(0,10)+".xlsx")};
+  $("#ctImp").onclick=()=>$("#ctFile").click();
+  $("#ctFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+    try{const sheets=await parseXlsx(await f.arrayBuffer()),sh=sheets.find(x=>/chuyen.?tien/i.test(x.name))||sheets[0];if(!sh)throw new Error("file không có sheet nào");
+      const S=v=>v==null?"":(v instanceof Date?fmtD(v):String(v).trim());let v=(sh.grid||[]).map(r=>Array.from({length:10},(_,i)=>S((r||[])[i])));
+      while(v.length>1&&v[v.length-1].every(x=>x===""))v.pop();
+      if(v.length<2)throw new Error("file không có dòng dữ liệu (dòng đầu phải là tiêu đề)");
+      CT.rows=v;CT.shown=200;CT.err="";CT.at=new Date().toLocaleString("vi-VN")+" (nhập từ file "+f.name+")";
+      await kvSet(CT_CACHE,{rows:CT.rows,at:CT.at,id:ctId(),sheet:ctCfg().sheet||"CHUYEN_TIEN"});
+      try{ctApplyNotes()}catch(_){}
+      toast("Đã nhập "+(v.length-1)+" dòng từ "+f.name+" ✔ (bấm “Tải lại” sẽ lấy lại dữ liệu từ Google Sheet)");renderCtien();
+    }catch(err){toast("Không nhập được: "+err.message,true)}};
   const ctDraft=()=>({link:$("#ctLink").value.trim(),sheet:$("#ctSheet").value.trim()});
   $("#ctLink").onchange=()=>{CT.draft=ctDraft();const id=ctIdOf(CT.draft.link);if(id)ctSheetsLoad(id,true);else renderCtien()}; // dán link mới: tự lấy danh sách sheet
   $("#ctSheet").onchange=()=>{CT.draft=ctDraft()};
