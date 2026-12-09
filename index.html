@@ -6952,6 +6952,49 @@ async function hdSend(name,obj,msg){await ghPutPath(dataDir()+name,new TextEncod
 function hdPoll(){clearTimeout(HD.timer);const st=HD.run&&HD.run.status;if(!(st==="pending"||st==="running"||st==="cancel")||state.active!=="hdon")return;
   HD.timer=setTimeout(async()=>{try{const o=await ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run"),was=st;HD.run=hdJson(o);
       if(was!==(HD.run&&HD.run.status)&&HD.run&&(HD.run.status==="done"||HD.run.status==="error"))await hdLoad(true);else{const b=$("#hdRun");if(b)b.innerHTML=hdRunBox()}}catch(e){}hdPoll()},6000)}
+/* File cài đặt 1 lần bấm (Windows): tải tool từ dashboard, giải nén vào %USERPROFILE%\HoaDonMail, ghi token GitHub + đường dẫn vào settings.json,
+   cài thư viện, cho chạy nền khi bật máy và chạy luôn. Tạo ngay trên trình duyệt này (chứa mã truy cập GitHub của máy này, nên xóa file sau khi chạy). */
+function hdMakeInstaller(){
+  const c=ghCfg(),q=v=>"'"+String(v==null?"":v).replace(/'/g,"''")+"'",zip=new URL("tool/HoaDonMail.zip",location.href).href,out=(HD.cfg&&HD.cfg.output_dir)||"";
+  const ps=[
+"$ErrorActionPreference='Stop'",
+"$zipUrl="+q(zip)+"; $token="+q(c.token)+"; $out="+q(out)+"; $own="+q(c.owner)+"; $rep="+q(c.repo)+"; $br="+q(c.branch||"main")+"; $ddir="+q(dataDir()),
+"$dir=Join-Path $env:USERPROFILE 'HoaDonMail'",
+"try{",
+"Write-Host '== Cai dat tool hoa don NCC =='",
+"function HasPy{ try{ & python --version *> $null; return ($LASTEXITCODE -eq 0) }catch{ return $false } }",
+"if(-not (HasPy)){ Write-Host 'Chua co Python, dang cai bang winget...'; try{ winget install -e --id Python.Python.3.12 --silent --accept-package-agreements --accept-source-agreements }catch{}; $env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User'); if(-not (HasPy)){ throw 'Khong cai duoc Python. Hay cai Python 3.10+ (tick Add to PATH) roi chay lai file nay.' } }",
+"$tmp=Join-Path $env:TEMP ('hdmail_'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $tmp | Out-Null",
+"Write-Host 'Dang tai tool...'; Invoke-WebRequest -UseBasicParsing -Uri ($zipUrl+'?t='+(Get-Date).Ticks) -OutFile ($tmp+'\\t.zip')",
+"Expand-Archive -LiteralPath ($tmp+'\\t.zip') -DestinationPath $tmp -Force",
+"$src=Join-Path $tmp 'HoaDonMail'; New-Item -ItemType Directory -Force -Path $dir | Out-Null",
+"Get-ChildItem -LiteralPath $src -Recurse -File | ForEach-Object { $rel=$_.FullName.Substring($src.Length+1); $d=Join-Path $dir $rel; if(($rel -eq 'config\\suppliers.json') -and (Test-Path $d)){ return }; New-Item -ItemType Directory -Force -Path (Split-Path $d) | Out-Null; Copy-Item -LiteralPath $_.FullName -Destination $d -Force }",
+"Remove-Item -Recurse -Force $tmp",
+"New-Item -ItemType Directory -Force -Path ($dir+'\\secrets') | Out-Null",
+"$utf8=New-Object Text.UTF8Encoding($false); $tp=$dir+'\\secrets\\github_token.txt'; [IO.File]::WriteAllText($tp,$token,$utf8)",
+"$sp=$dir+'\\config\\settings.json'; if(-not (Test-Path $sp)){ Copy-Item ($dir+'\\config\\settings.example.json') $sp }",
+"$j=Get-Content -Raw -Encoding UTF8 $sp | ConvertFrom-Json",
+"if(-not $j.dashboard){ $j | Add-Member -NotePropertyName dashboard -NotePropertyValue ([pscustomobject]@{owner='';repo='';branch='main';dir='data/';token_path=''}) }",
+"$j.dashboard.owner=$own; $j.dashboard.repo=$rep; $j.dashboard.branch=$br; $j.dashboard.dir=$ddir; $j.dashboard.token_path=$tp",
+"if($out){ $j.output_dir=$out }",
+"[IO.File]::WriteAllText($sp,($j | ConvertTo-Json -Depth 10),$utf8)",
+"Write-Host 'Dang cai thu vien Python...'; Push-Location $dir; & python -m pip install -q -r requirements.txt; Pop-Location",
+"$st=Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs\\Startup\\HoaDonMailWatch.bat'",
+"Set-Content -Path $st -Value ('@echo off'+[Environment]::NewLine+'start \"\" /min \"'+$dir+'\\chay_nen_watch.bat\"') -Encoding ASCII",
+"Start-Process -FilePath ($dir+'\\chay_nen_watch.bat') -WorkingDirectory $dir -WindowStyle Minimized",
+"Write-Host ''; Write-Host 'XONG. Tool dang chay nen va se tu chay khi bat may. Quay lai dashboard: bam Dang nhap Gmail neu can.' -ForegroundColor Green",
+"}catch{ Write-Host ('LOI: '+$_.Exception.Message) -ForegroundColor Red }"
+  ];
+  const bat=["@echo off","chcp 65001 >nul","title Cai dat tool hoa don NCC",
+    "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$t=[IO.File]::ReadAllText('%~f0',[Text.Encoding]::UTF8); iex $t.Substring($t.IndexOf('#'+'PS#')+4)\"",
+    "echo.","echo Co the xoa file cai dat nay (co chua ma truy cap GitHub).","pause","exit /b","#PS#"].concat(ps);
+  return bat.join(String.fromCharCode(13,10))+String.fromCharCode(13,10)}
+function hdDownloadInstaller(){
+  if(viewOnly())return toast(VIEW_MSG,true);
+  if(!ghCfg().token)return toast("Máy này chưa nhập mã truy cập GitHub (nút ⚙ GitHub) nên chưa tạo được file cài đặt.",true);
+  const bl=new Blob([hdMakeInstaller()],{type:"application/octet-stream"}),a=document.createElement("a");
+  a.href=URL.createObjectURL(bl);a.download="Cai_dat_tool_hoa_don.bat";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast("Đã tải Cai_dat_tool_hoa_don.bat. Bấm đúp để cài trên máy cần chạy tool (Windows có thể hỏi xác nhận).")}
 function renderHdon(){
   if(!HD.tried)hdLoad();
   else{if(HD.cfg&&!HD.sup)try{hdSupSync()}catch(e){}const ae=document.activeElement;if(!HD.busy&&!HD.dirty&&Date.now()-(HD.lastLoad||0)>45000&&!(ae&&ae.closest&&ae.closest("#main")&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))hdLoad(true)} // vào tab: lấy lại cấu hình/dữ liệu mới nhất từ GitHub
@@ -6961,7 +7004,7 @@ function renderHdon(){
   L=sortBy(L,{stt:v=>v.stt,seller:v=>v.seller,buyer:v=>v.buyer,no:v=>v.no,date:v=>v.date||"",total:v=>v.total||0,via:v=>v.via},HD.sort);
   const tot=L.reduce((a,v)=>a+(v.total||0),0),dis=ro?"disabled":"",inp=(id,lab,val,w,type)=>`<label class="sub">${lab} <input id="${id}" ${type?`type="${type}"`:""} value="${esc(val)}" style="width:${w}px" ${dis}></label>`;
   const rev=HD.review;
-  setMain(`<div class="card" style="margin:0 0 12px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>⚙ Cấu hình tool tải hóa đơn</b><a class="btn sm" href="tool/HoaDonMail.zip" download title="Tải tool (Python) gắn kèm dashboard: giải nén, bấm mo_giao_dien.bat hoặc chay_nen_watch.bat">⬇ Tải tool</a><span class="sub">${ro?"👁 Chế độ chỉ xem: không sửa / chạy được. ":""}Tool chạy trên máy đã cài (<code>python main.py --watch</code>), nhận lệnh từ đây.</span></div>
+  setMain(`<div class="card" style="margin:0 0 12px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>⚙ Cấu hình tool tải hóa đơn</b><button class="btn sm" id="hdInst" style="font-weight:700" title="Tải 1 file .bat: bấm đúp trên máy Windows cần chạy tool là tự tải tool, giải nén, ghi token + đường dẫn vào settings.json, cài thư viện, cho chạy nền khi bật máy và chạy luôn">⚡ Cài tool 1 lần bấm</button><a class="btn sm" href="tool/HoaDonMail.zip" download title="Tải tool (Python) gắn kèm dashboard: giải nén, bấm mo_giao_dien.bat hoặc chay_nen_watch.bat">⬇ Tải tool</a><span class="sub">${ro?"👁 Chế độ chỉ xem: không sửa / chạy được. ":""}Tool chạy trên máy đã cài (<code>python main.py --watch</code>), nhận lệnh từ đây.</span></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:8px 0">
       ${inp("hdOut","Thư mục lưu (trên máy chạy tool)",cfg.output_dir,280)}
       ${inp("hdFrom","Từ ngày",cfg.from,140,"date")}${inp("hdTo","Đến ngày",cfg.to,140,"date")}
@@ -6996,7 +7039,7 @@ function renderHdon(){
   $("#hdQ").oninput=e=>{HD.q=e.target.value;const p=e.target.selectionStart;renderHdon();const n=$("#hdQ");n.focus();n.setSelectionRange(p,p)};
   $("#hdF").onchange=()=>{rd();renderHdon()};$("#hdT").onchange=()=>{rd();renderHdon()};
   $("#hdRevD").ontoggle=e=>{HD.showRev=e.target.open};
-  $("#hdReload").onclick=()=>hdLoad(true);
+  $("#hdReload").onclick=()=>hdLoad(true);$("#hdInst").onclick=hdDownloadInstaller;
   $("#hdXlsx").onclick=()=>{if(!L.length)return toast("Không có hóa đơn để xuất.",true);downloadXlsx("HoaDon",["STT","Tên người bán","Tên người mua","Số hóa đơn","Ngày hóa đơn","Giá trị hóa đơn","Nguồn","Link mail"],L.map(v=>[v.stt,v.seller,v.buyer,v.no,hdDate(v.date),v.total,v.via==="attachment"?"File đính kèm":v.via==="link"?"Qua link":"",v.mail||""]),"DanhSachHoaDon_"+ktnhToday()+".xlsx")};
   const readCfg=()=>{const c=HD.cfg;c.output_dir=$("#hdOut").value.trim();c.from=$("#hdFrom").value;c.to=$("#hdTo").value;c.gmail_account=$("#hdAcc").value.trim();c.force=$("#hdForce").checked;
     c.subject_keywords=$("#hdKw").value.split(",").map(s=>s.trim()).filter(Boolean);if($("#hdSup"))c.suppliers=$("#hdSup").value.split(";").map(s=>s.trim()).filter(Boolean);else c.suppliers=[...m.querySelectorAll("[data-pick]")].filter(e=>e.checked).map(e=>e.dataset.pick);c.import_dir=$("#hdImp").value.trim();
