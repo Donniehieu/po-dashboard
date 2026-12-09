@@ -6889,7 +6889,7 @@ function dueSelHtml(rows){
   return `☑ <b>Đã chọn ${sel.length} PO · Tổng cần thanh toán: ${fmtN(sm(sel))}</b>${DUE_CO.map(([c,n])=>{const a=sel.filter(x=>x.co===c);return a.length?` · ${esc(n.replace(/ \(.*/,""))}: ${a.length} PO · ${fmtN(sm(a))}`:""}).join("")} <button class="btn sm" id="dueClr">✕ Bỏ chọn</button>${sel.length>=2?` <button class="btn sm" id="dueMk" style="font-weight:700" title="Gộp các PO đã tick (cùng NCC) thành 1 hóa đơn tạm để khớp với 1 hóa đơn VAT">🔗 Gộp thành hóa đơn tạm</button>`:""}`}
 /* ===== Danh sách hóa đơn (tool tải hóa đơn NCC từ Gmail, chạy trên máy có cài tool: python main.py --watch).
    Dữ liệu qua repo dữ liệu: invoices.json (tool ghi), invoice-config.json (cấu hình, dashboard ghi), invoice-run.json (yêu cầu chạy + log). ===== */
-const HD={sup:null,temps:store.get("hdTemp")||[],inv:[],review:[],updated:"",run:null,cfg:null,loaded:false,busy:false,err:"",q:"",from:"",to:"",sort:{k:"date",dir:-1},showRev:false,timer:null,memo:null};
+const HD={inst:null,sup:null,temps:store.get("hdTemp")||[],inv:[],review:[],updated:"",run:null,cfg:null,loaded:false,busy:false,err:"",q:"",from:"",to:"",sort:{k:"date",dir:-1},showRev:false,timer:null,memo:null};
 const hdJson=o=>o&&o.buf?JSON.parse(new TextDecoder().decode(o.buf)):null;
 const hdDefCfg=()=>{const t=new Date(),p=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());return {output_dir:"",from:iso(new Date(t.getFullYear(),t.getMonth(),1)),to:iso(t),gmail_account:"",force:false,subject_keywords:["hóa đơn"],suppliers:[],import_dir:"",excel_name:"HoaDon.xlsx",month_folder_format:"%Y-%m",max_link_downloads:8,workers:4,use_browser:true,my_companies:{},auto:{enabled:false,times:["08:00","13:00","17:00"],days_back:7}}};
 async function hdLoad(force){
@@ -6897,7 +6897,8 @@ async function hdLoad(force){
   try{
     if(!force){const c=await kvGet("hd:inv");if(c&&c.j&&!HD.loaded){HD.inv=c.j.invoices||[];HD.review=c.j.review||[];HD.updated=c.j.updated||"";HD.loaded=true;HD.memo=null;hdRedraw()}}
     if(ghReady()){
-      const [a,b,c,tp,sp]=await Promise.all([ghFetchPath(dataDir()+"invoices.json","hd:raw:inv").catch(e=>{throw e}),ghFetchPath(dataDir()+"invoice-config.json","hd:raw:cfg").catch(()=>null),ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run").catch(()=>null),ghFetchPath(dataDir()+"invoice-temp.json","hd:raw:tmp").catch(()=>null),ghFetchPath(dataDir()+"invoice-suppliers.json","hd:raw:sup").catch(()=>null)]);
+      const [a,b,c,tp,sp,ins]=await Promise.all([ghFetchPath(dataDir()+"invoices.json","hd:raw:inv").catch(e=>{throw e}),ghFetchPath(dataDir()+"invoice-config.json","hd:raw:cfg").catch(()=>null),ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run").catch(()=>null),ghFetchPath(dataDir()+"invoice-temp.json","hd:raw:tmp").catch(()=>null),ghFetchPath(dataDir()+"invoice-suppliers.json","hd:raw:sup").catch(()=>null),ghFetchPath(dataDir()+"invoice-install.json","hd:raw:ins").catch(()=>null)]);
+      HD.inst=hdJson(ins);
       {const t=hdJson(sp);if(Array.isArray(t)&&!HD.supDirty)HD.sup=t}
       {const t=hdJson(tp);if(Array.isArray(t)){HD.temps=t;store.set("hdTemp",t)}}
       const j=hdJson(a);if(j){HD.inv=j.invoices||[];HD.review=j.review||[];HD.updated=j.updated||"";kvSet("hd:inv",{j})}
@@ -6932,6 +6933,18 @@ function hdMatch(rows){
     u.codes.forEach(c=>map.set(c,{inv:i>=0?HD.inv[i]:null,t:u.t}))});
   HD.memo={sig,map};return map}
 async function hdTempSave(){store.set("hdTemp",HD.temps);HD.memo=null;if(ghReady())await hdSend("invoice-temp.json",HD.temps,"Dashboard: lưu hóa đơn tạm (gộp PO)")}
+const HD_STEPS=[["py","Kiểm tra / cài Python"],["dl","Tải tool về máy"],["cfg","Ghi cấu hình + mã truy cập"],["deps","Cài thư viện Python"],["login","Đăng nhập Google (chọn tài khoản trên máy đang cài)"],["start","Khởi động tool chạy nền"]];
+function hdInstBox(){
+  const i=HD.inst;if(!i)return "";const ov=i.overall||"",stp=i.steps||{};
+  const head={waiting:"⏳ Đã tải file cài đặt, đang chờ bạn bấm đúp file đó trên máy cần chạy tool…",running:"▶ Đang cài đặt"+(i.machine?" trên máy "+esc(i.machine):"")+"…",done:"✅ Cài đặt hoàn tất"+(i.machine?" trên máy "+esc(i.machine):""),error:"❌ Cài đặt gặp lỗi"}[ov]||"";
+  const ic={done:"✅",running:"⏵",error:"❌"};
+  const rows=ov==="waiting"?"":HD_STEPS.map(([k,l])=>{const s=stp[k]||{},st=s.s||"";return `<div class="sub" style="${st==="running"?"font-weight:700":""}${st===""?";opacity:.55":""}">${ic[st]||"○"} ${esc(l)}${s.m?` — <span style="${st==="error"?"color:var(--bad)":""}">${esc(s.m)}</span>`:""}</div>`}).join("");
+  const alive=(HD.run&&HD.run.alive)||"";
+  return `<div style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-top:8px"><div class="sub"><b>${head}</b>${i.updated?" · cập nhật "+esc(i.updated):""}${ov==="done"&&alive?` · tool báo trực tuyến lúc ${esc(alive)}`:""}</div>${rows}</div>`}
+let hdInstTimer=null;
+function hdInstPoll(){clearTimeout(hdInstTimer);const ov=HD.inst&&HD.inst.overall;if(!(ov==="waiting"||ov==="running")||state.active!=="hdon")return;
+  hdInstTimer=setTimeout(async()=>{try{const o=await ghFetchPath(dataDir()+"invoice-install.json","hd:raw:ins");HD.inst=hdJson(o);const b=$("#hdInstBox");if(b)b.innerHTML=hdInstBox();
+      if(HD.inst&&HD.inst.overall==="done")hdLoad(true)}catch(e){}hdInstPoll()},5000)}
 function hdRunBox(){
   const r=HD.run||{},st=r.status||"",lbl={pending:"⏳ Đã gửi lệnh, đang chờ tool trên máy tính nhận…",running:"▶ Tool đang chạy…",done:"✅ Chạy xong",error:"⚠ Lỗi",cancel:"⏹ Đang dừng…"}[st]||"Chưa có lần chạy nào từ dashboard";
   const alive=r.alive||r.updated||"";
@@ -6958,33 +6971,48 @@ function hdMakeInstaller(){
   const c=ghCfg(),q=v=>"'"+String(v==null?"":v).replace(/'/g,"''")+"'",zip=new URL("tool/HoaDonMail.zip",location.href).href,out=(HD.cfg&&HD.cfg.output_dir)||"";
   const ps=[
 "$ErrorActionPreference='Stop'",
-"$zipUrl="+q(zip)+"; $token="+q(c.token)+"; $out="+q(out)+"; $own="+q(c.owner)+"; $rep="+q(c.repo)+"; $br="+q(c.branch||"main")+"; $ddir="+q(dataDir()),
-"$dir=Join-Path $env:USERPROFILE 'HoaDonMail'",
+"$zipUrl="+q(zip)+"; $token="+q(c.token)+"; $out="+q(out)+"; $own="+q(c.owner)+"; $repo="+q(c.repo)+"; $br="+q(c.branch||"main")+"; $ddir="+q(dataDir()),
+"$dir=Join-Path $env:USERPROFILE 'HoaDonMail'; $utf8=New-Object Text.UTF8Encoding($false)",
+"$script:st=[ordered]@{}; $script:ov='running'; $script:cur='py'",
+"function Step($k,$s,$m){ try{ $script:cur=$k; $script:st[$k]=@{s=$s;m=[string]$m}; $h=@{Authorization=('Bearer '+$token);'User-Agent'='hdmail';Accept='application/vnd.github+json'}; $u='https://api.github.com/repos/'+$own+'/'+$repo+'/contents/'+$ddir+'invoice-install.json'; $sha=$null; try{ $sha=(Invoke-RestMethod -Uri ($u+'?ref='+$br) -Headers $h).sha }catch{}; $o=@{machine=$env:COMPUTERNAME;updated=(Get-Date).ToString('yyyy-MM-dd HH:mm:ss');overall=$script:ov;steps=$script:st}; $b=@{message=('Cai dat tool: '+$k+' '+$s);content=[Convert]::ToBase64String($utf8.GetBytes(($o | ConvertTo-Json -Depth 6 -Compress)));branch=$br}; if($sha){ $b.sha=$sha }; Invoke-RestMethod -Method Put -Uri $u -Headers $h -Body ($b | ConvertTo-Json) -ContentType 'application/json' | Out-Null }catch{} }",
 "try{",
 "Write-Host '== Cai dat tool hoa don NCC =='",
+"Step 'py' 'running' ''",
 "function HasPy{ try{ & python --version *> $null; return ($LASTEXITCODE -eq 0) }catch{ return $false } }",
 "if(-not (HasPy)){ Write-Host 'Chua co Python, dang cai bang winget...'; try{ winget install -e --id Python.Python.3.12 --silent --accept-package-agreements --accept-source-agreements }catch{}; $env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User'); if(-not (HasPy)){ throw 'Khong cai duoc Python. Hay cai Python 3.10+ (tick Add to PATH) roi chay lai file nay.' } }",
+"Step 'py' 'done' ''",
+"Step 'dl' 'running' ''",
 "$tmp=Join-Path $env:TEMP ('hdmail_'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $tmp | Out-Null",
 "Write-Host 'Dang tai tool...'; Invoke-WebRequest -UseBasicParsing -Uri ($zipUrl+'?t='+(Get-Date).Ticks) -OutFile ($tmp+'\\t.zip')",
 "Expand-Archive -LiteralPath ($tmp+'\\t.zip') -DestinationPath $tmp -Force",
 "$src=Join-Path $tmp 'HoaDonMail'; New-Item -ItemType Directory -Force -Path $dir | Out-Null",
 "Get-ChildItem -LiteralPath $src -Recurse -File | ForEach-Object { $rel=$_.FullName.Substring($src.Length+1); $d=Join-Path $dir $rel; if(($rel -eq 'config\\suppliers.json') -and (Test-Path $d)){ return }; New-Item -ItemType Directory -Force -Path (Split-Path $d) | Out-Null; Copy-Item -LiteralPath $_.FullName -Destination $d -Force }",
 "Remove-Item -Recurse -Force $tmp",
+"Step 'dl' 'done' ''",
+"Step 'cfg' 'running' ''",
 "New-Item -ItemType Directory -Force -Path ($dir+'\\secrets') | Out-Null",
-"$utf8=New-Object Text.UTF8Encoding($false); $tp=$dir+'\\secrets\\github_token.txt'; [IO.File]::WriteAllText($tp,$token,$utf8)",
+"$tp=$dir+'\\secrets\\github_token.txt'; [IO.File]::WriteAllText($tp,$token,$utf8)",
 "$sp=$dir+'\\config\\settings.json'; if(-not (Test-Path $sp)){ Copy-Item ($dir+'\\config\\settings.example.json') $sp }",
 "$j=Get-Content -Raw -Encoding UTF8 $sp | ConvertFrom-Json",
 "if(-not $j.dashboard){ $j | Add-Member -NotePropertyName dashboard -NotePropertyValue ([pscustomobject]@{owner='';repo='';branch='main';dir='data/';token_path=''}) }",
-"$j.dashboard.owner=$own; $j.dashboard.repo=$rep; $j.dashboard.branch=$br; $j.dashboard.dir=$ddir; $j.dashboard.token_path=$tp",
+"$j.dashboard.owner=$own; $j.dashboard.repo=$repo; $j.dashboard.branch=$br; $j.dashboard.dir=$ddir; $j.dashboard.token_path=$tp",
 "if($out){ $j.output_dir=$out } elseif(-not $j.output_dir){ $j.output_dir=$env:USERPROFILE+'\\HoaDonNCC' }",
 "[IO.File]::WriteAllText($sp,($j | ConvertTo-Json -Depth 10),$utf8)",
+"Step 'cfg' 'done' ''",
+"Step 'deps' 'running' ''",
 "Write-Host 'Dang cai thu vien Python...'; Push-Location $dir; & python -m pip install -q -r requirements.txt; Pop-Location",
+"Step 'deps' 'done' ''",
+"Step 'login' 'running' ('Cho chon tai khoan Google tren may '+$env:COMPUTERNAME)",
+"Write-Host 'Dang nhap Gmail: cua so Google se mo, hay chon tai khoan nhan hoa don...'; Push-Location $dir; & python main.py --login; $lc=$LASTEXITCODE; Pop-Location",
+"if($lc -ne 0){ throw 'Dang nhap Google chua hoan tat hoac bi chan (tai khoan can nam trong Test users cua ung dung).' }",
+"Step 'login' 'done' ''",
+"Step 'start' 'running' ''",
 "$st=Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs\\Startup\\HoaDonMailWatch.bat'",
 "Set-Content -Path $st -Value ('@echo off'+[Environment]::NewLine+'start \"\" /min \"'+$dir+'\\chay_nen_watch.bat\"') -Encoding ASCII",
-"Write-Host 'Dang nhap Gmail: cua so Google se mo, hay chon tai khoan nhan hoa don...'; Push-Location $dir; & python main.py --login; Pop-Location",
 "Start-Process -FilePath ($dir+'\\chay_nen_watch.bat') -WorkingDirectory $dir -WindowStyle Minimized",
+"$script:ov='done'; Step 'start' 'done' 'Tool dang chay nen'",
 "Write-Host ''; Write-Host 'XONG. Tool dang chay nen va se tu chay khi bat may. Quay lai dashboard bam Bat dau.' -ForegroundColor Green",
-"}catch{ Write-Host ('LOI: '+$_.Exception.Message) -ForegroundColor Red }"
+"}catch{ $script:ov='error'; Step $script:cur 'error' $_.Exception.Message; Write-Host ('LOI: '+$_.Exception.Message) -ForegroundColor Red }"
   ];
   const bat=["@echo off","chcp 65001 >nul","title Cai dat tool hoa don NCC",
     "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$t=[IO.File]::ReadAllText('%~f0',[Text.Encoding]::UTF8); iex $t.Substring($t.IndexOf('#'+'PS#')+4)\"",
@@ -6995,6 +7023,7 @@ function hdDownloadInstaller(){
   if(!ghCfg().token)return toast("Máy này chưa nhập mã truy cập GitHub (nút ⚙ GitHub) nên chưa tạo được file cài đặt.",true);
   const bl=new Blob([hdMakeInstaller()],{type:"application/octet-stream"}),a=document.createElement("a");
   a.href=URL.createObjectURL(bl);a.download="Cai_dat_tool_hoa_don.bat";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  HD.inst={overall:"waiting",steps:{},updated:new Date().toISOString().slice(0,19).replace("T"," ")};hdSend("invoice-install.json",HD.inst,"Dashboard: chờ cài đặt tool").catch(()=>{});setTimeout(()=>{if(state.active==="hdon"){renderHdon()}},50);
   toast("Đã tải Cai_dat_tool_hoa_don.bat. Bấm đúp để cài trên máy cần chạy tool (Windows có thể hỏi xác nhận).")}
 function renderHdon(){
   if(!HD.tried)hdLoad();
@@ -7042,7 +7071,7 @@ function renderHdon(){
       ${HD.sup?`<div class="scroll-x" style="max-height:320px;overflow:auto"><table class="mini" id="hdSupT"><thead><tr><th>Tên chuẩn</th><th>Tên đầy đủ</th><th>MST (cách nhau dấu phẩy)</th><th>Tên gọi khác (cách nhau dấu ;)</th><th></th></tr></thead><tbody>${HD.sup.map((r,i)=>`<tr data-i="${i}"><td><input data-f="display_name" value="${esc(r.display_name)}" style="width:200px" ${dis}></td><td><input data-f="full_name" value="${esc(r.full_name||"")}" style="width:260px" ${dis}></td><td><input data-f="tax_codes" value="${esc((r.tax_codes||[]).join(", "))}" style="width:150px" ${dis}></td><td><input data-f="aliases" value="${esc((r.aliases||[]).join("; "))}" style="width:260px" ${dis}></td><td><button class="btn sm" data-del="${i}" ${dis} title="Xóa NCC này khỏi danh sách">✕</button></td></tr>`).join("")}</tbody></table></div>`:""}
     </details>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="hdSave" ${dis}>💾 Lưu cấu hình</button><button class="btn" id="hdGo" style="font-weight:700" ${dis} title="Lưu cấu hình rồi gửi lệnh cho tool trên máy tính">▶ Bắt đầu</button><button class="btn" id="hdStop" ${dis}>⏹ Dừng</button><button class="btn" data-hdact="retry" ${dis} title="Tải lại các link trong mục Cần kiểm tra (không cần Gmail)">🔁 Tải lại link cần kiểm tra</button><button class="btn" data-hdact="import" ${dis} title="Phân loại các file hóa đơn đã tải tay trong “Thư mục file tải tay” vào Tháng/NCC và ghi Excel">📥 Nhập file đã tải tay</button><button class="btn" data-hdact="login" ${dis} title="Mở cửa sổ đăng nhập Google trên máy chạy tool (làm mới token Gmail, khoảng mỗi 7 ngày)">🔑 Đăng nhập Gmail</button><button class="btn" id="hdReload">⟳ Tải lại dữ liệu</button><span class="sub">Mọi nút trên chạy trên máy đang bật tool nền; cửa sổ đăng nhập Google hiện trên máy đó.</span></div>
-    <div id="hdRun" style="margin-top:8px">${hdRunBox()}</div></div>
+    <div id="hdInstBox">${hdInstBox()}</div><div id="hdRun" style="margin-top:8px">${hdRunBox()}</div></div>
    <div class="toolbar"><input type="search" id="hdQ" placeholder="Tìm NCC / người mua / số hóa đơn…" value="${esc(HD.q)}"><label class="sub">Từ ngày HĐ <input type="date" id="hdF" value="${esc(F)}"></label><label class="sub">đến <input type="date" id="hdT" value="${esc(T)}"></label><span class="sub">${L.length}/${HD.inv.length} hóa đơn · tổng ${fmtN(tot)} đ${HD.updated?" · dữ liệu lúc "+esc(HD.updated):""}${HD.busy?" · đang tải…":""}</span><button class="btn sm" id="hdXlsx">⬇ Excel</button></div>
    ${HD.err?`<div class="note" style="border-color:var(--warn)">⚠ ${esc(HD.err)}</div>`:""}
    <div class="card scroll-x" style="max-height:62vh;overflow:auto"><table class="mini" id="hdTbl"><thead><tr><th data-sk="stt">STT</th><th data-sk="seller">Tên người bán</th><th data-sk="buyer">Tên người mua</th><th data-sk="no">Số hóa đơn</th><th data-sk="date">Ngày hóa đơn</th><th data-sk="total" style="text-align:right">Giá trị</th><th data-sk="via">Nguồn</th></tr></thead><tbody>`+
@@ -7078,7 +7107,7 @@ function renderHdon(){
     $("#hdStop").onclick=async()=>{if(!HD.run||!["pending","running"].includes(HD.run.status))return toast("Không có lần chạy nào đang chạy.",true);
       try{HD.run=Object.assign({},HD.run,{status:"cancel"});await hdSend("invoice-run.json",HD.run,"Dashboard: dừng tool hóa đơn");toast("Đã gửi lệnh Dừng.");renderHdon();hdPoll()}catch(e){toast("Không gửi được lệnh dừng: "+e.message,true)}};
   }
-  hdPoll();
+  hdPoll();hdInstPoll();
 }
 function renderDueTt(){
   const d=dueTtRows(),q=NCC.fold(dueQ).trim();
