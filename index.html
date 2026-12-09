@@ -5223,7 +5223,7 @@ function renderTabs(){
   const rankSheet=sh=>{const n=norm(sh.name);return sh.ext?13:/^cv theo ngày/.test(n)?3:IS_DS(sh.name)?5.6:/^công nợ ms thủy/.test(n)?6:/^công nợ hiếu/.test(n)?7:sh.wf?4:sh.pay?5:/^thông tin thanh toán/.test(n)?5.7:/^bảng kê tt vận chuyển/.test(n)?10:/^bảng kê tt đơn hàng/.test(n)?11:12};
   const items=[{r:0,h:`<button data-i="overview" class="${on("overview")}">Tổng quan</button>`},{r:1,h:`<button data-i="today" class="${on("today")}">🎯 Việc hôm nay<span class="n">${tdCount()}</span></button>`},{r:20,h:`<button data-i="history" class="${on("history")}">🕘 Lịch sử</button>`}];
   if(state.sheets.some(s=>s.wf))items.push({r:5.8,h:`<button data-i="po360" class="${on("po360")}">🔎 PO 360°</button>`});
-  if(state.sheets.some(s=>s.wf))items.push({r:5.9,h:`<button data-i="report" class="${on("report")}">📝 Báo cáo công việc</button>`});
+  if(state.sheets.some(s=>s.wf))items.push({r:11.7,h:`<button data-i="report" class="${on("report")}">📝 Báo cáo công việc</button>`});
   if(state.sheets.some(s=>s.wf))items.push({r:5.5,h:`<button data-i="suppliers" class="${on("suppliers")}">🏭 Nhà cung cấp</button>`});
   if(state.sheets.some(s=>s.wf)){const dn=dueTtRows().rows.length;items.push({r:2,h:`<button data-i="duett" class="${on("duett")}" title="PO công nợ của NCC sắp / đã đến hạn thanh toán (hạn = ngày nhập kho + số ngày công nợ của NCC)">⏰ Đến hạn TT<span class="n">${dn}</span></button>`})}
   items.push({r:12,h:`<button data-i="clock" class="${on("clock")}">🕐 Đồng hồ</button>`}); // gom vào “Khác”
@@ -5236,7 +5236,7 @@ function renderTabs(){
   if(VIEW_TABS&&!EDIT){const keyOfH=h=>{const m=/data-i="([^"]+)"/.exec(h);return m?(/^\d+$/.test(m[1])?tabKeyOf(+m[1]):tabKeyOf(m[1])):""};
     for(let k=items.length-1;k>=0;k--)if(!VIEW_TABS.includes(keyOfH(items[k].h)))items.splice(k,1);
     if(items.length&&!tabAllowed(state.active)){const m=/data-i="([^"]+)"/.exec(items.slice().sort((a,b)=>a.r-b.r)[0].h);if(m)state.active=/^\d+$/.test(m[1])?+m[1]:m[1]}} // tab đang mở không được phép: chuyển sang tab đầu tiên được phép
-  const MINOR=new Set([6,7,10,11,11.5,11.6,12,13,20]),all=items.map((x,k)=>({...x,k})).sort((a,b)=>a.r-b.r||a.k-b.k),main=all.filter(x=>!MINOR.has(x.r)),minor=all.filter(x=>MINOR.has(x.r));
+  const MINOR=new Set([6,7,10,11,11.5,11.6,11.7,12,13,20]),all=items.map((x,k)=>({...x,k})).sort((a,b)=>a.r-b.r||a.k-b.k),main=all.filter(x=>!MINOR.has(x.r)),minor=all.filter(x=>MINOR.has(x.r));
   const minorOn=minor.find(x=>/class="on"/.test(x.h)),lbl=h=>h.replace(/<span class="n">[^<]*<\/span>/,"").replace(/<[^>]+>/g,"").trim();
   t.innerHTML=main.map(x=>x.h).join("")+(minor.length?`<button type="button" class="tmore ${minorOn?"on":""}" id="tMore" aria-haspopup="true">${minorOn?esc(lbl(minorOn.h)):"Khác"} ▾</button>`:"");
   let mn=$("#tmenu");if(!mn){mn=document.createElement("div");mn.id="tmenu";mn.className="tmenu";document.body.appendChild(mn)}
