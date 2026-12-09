@@ -6891,7 +6891,7 @@ function dueSelHtml(rows){
    Dữ liệu qua repo dữ liệu: invoices.json (tool ghi), invoice-config.json (cấu hình, dashboard ghi), invoice-run.json (yêu cầu chạy + log). ===== */
 const HD={sup:null,temps:store.get("hdTemp")||[],inv:[],review:[],updated:"",run:null,cfg:null,loaded:false,busy:false,err:"",q:"",from:"",to:"",sort:{k:"date",dir:-1},showRev:false,timer:null,memo:null};
 const hdJson=o=>o&&o.buf?JSON.parse(new TextDecoder().decode(o.buf)):null;
-const hdDefCfg=()=>{const t=new Date(),p=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());return {output_dir:"",from:iso(new Date(t.getFullYear(),t.getMonth(),1)),to:iso(t),gmail_account:"",force:false,subject_keywords:["hóa đơn"],suppliers:[],import_dir:"",excel_name:"HoaDon.xlsx",month_folder_format:"%Y-%m",max_link_downloads:8,workers:4,use_browser:true,my_companies:{}}};
+const hdDefCfg=()=>{const t=new Date(),p=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());return {output_dir:"",from:iso(new Date(t.getFullYear(),t.getMonth(),1)),to:iso(t),gmail_account:"",force:false,subject_keywords:["hóa đơn"],suppliers:[],import_dir:"",excel_name:"HoaDon.xlsx",month_folder_format:"%Y-%m",max_link_downloads:8,workers:4,use_browser:true,my_companies:{},auto:{enabled:false,times:["08:00","13:00","17:00"],days_back:7}}};
 async function hdLoad(force){
   if(HD.busy)return;HD.busy=true;HD.tried=true;HD.lastLoad=Date.now();HD.err="";
   try{
@@ -6963,6 +6963,10 @@ function renderHdon(){
       ${inp("hdKw","Từ khóa tiêu đề mail (cách nhau dấu phẩy; trống = tất cả)",(cfg.subject_keywords||[]).join(", "),340)}
       ${inp("hdSup","Chỉ tải NCC (mỗi NCC cách nhau dấu ;  trống = tất cả)",(cfg.suppliers||[]).join("; "),340)}
       ${inp("hdImp","Thư mục file tải tay",cfg.import_dir,240)}</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:8px 0;padding:8px;background:var(--soft,#f1f5f9);border-radius:8px">
+      <label class="sub" style="display:inline-flex;gap:4px;align-items:center;font-weight:700"><input type="checkbox" id="hdAuto" ${(cfg.auto||{}).enabled?"checked":""} ${dis}>⏰ Tự động chạy theo lịch</label>
+      ${inp("hdAutoT","Giờ chạy (HH:MM, cách nhau dấu phẩy)",((cfg.auto||{}).times||[]).join(", "),200)}${inp("hdAutoB","Mỗi lần quét lùi (ngày)",(cfg.auto||{}).days_back??7,70,"number")}
+      <span class="sub">Cần tool đang chạy nền (<code>chay_nen_watch.bat</code>, hoặc cài tự khởi động bằng <code>cai_tu_khoi_dong.bat</code>). Mỗi khung giờ chạy 1 lần; máy tắt thì chạy bù ở khung gần nhất khi mở lại.</span></div>
     <details style="margin:6px 0"><summary class="sub"><b>Cấu hình nâng cao</b> (tên file Excel, thư mục tháng, công ty của mình, danh sách NCC chuẩn) · tự lưu, các máy sửa được dùng chung</summary>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:8px 0">
         ${inp("hdXl","Tên file Excel",cfg.excel_name,160)}${inp("hdMf","Định dạng thư mục tháng (%Y-%m → 2026-09)",cfg.month_folder_format,150)}${inp("hdMx","Số link tải tối đa / mail",cfg.max_link_downloads,60,"number")}${inp("hdWk","Số mail chạy song song",cfg.workers,60,"number")}
@@ -6989,9 +6993,10 @@ function renderHdon(){
   const readCfg=()=>{const c=HD.cfg;c.output_dir=$("#hdOut").value.trim();c.from=$("#hdFrom").value;c.to=$("#hdTo").value;c.gmail_account=$("#hdAcc").value.trim();c.force=$("#hdForce").checked;
     c.subject_keywords=$("#hdKw").value.split(",").map(s=>s.trim()).filter(Boolean);c.suppliers=$("#hdSup").value.split(";").map(s=>s.trim()).filter(Boolean);c.import_dir=$("#hdImp").value.trim();
     c.excel_name=$("#hdXl").value.trim()||"HoaDon.xlsx";c.month_folder_format=$("#hdMf").value.trim()||"%Y-%m";c.max_link_downloads=Math.max(1,+$("#hdMx").value||8);c.workers=Math.max(1,+$("#hdWk").value||4);c.use_browser=$("#hdBr").checked;
+    c.auto={enabled:$("#hdAuto").checked,times:$("#hdAutoT").value.split(",").map(x=>x.trim()).filter(x=>/^\d{1,2}:\d{2}$/.test(x)),days_back:Math.max(0,Math.min(365,+$("#hdAutoB").value||7))};
     c.my_companies=Object.fromEntries($("#hdMc").value.split(String.fromCharCode(10)).map(l=>l.split("=")).filter(a=>a.length>=2&&a[0].trim()).map(a=>[a[0].trim(),a.slice(1).join("=").trim()]));return c};
   if(!ro){
-    ["hdOut","hdFrom","hdTo","hdAcc","hdForce","hdKw","hdSup","hdImp","hdXl","hdMf","hdMx","hdWk","hdBr","hdMc"].forEach(id=>{const e=$("#"+id);e.oninput=e.onchange=()=>{readCfg();hdCfgSave()}});
+    ["hdOut","hdFrom","hdTo","hdAcc","hdForce","hdKw","hdSup","hdImp","hdXl","hdMf","hdMx","hdWk","hdBr","hdMc","hdAuto","hdAutoT","hdAutoB"].forEach(id=>{const e=$("#"+id);e.oninput=e.onchange=()=>{readCfg();hdCfgSave()}});
     const st=$("#hdSupT");if(st){st.querySelectorAll("tr[data-i] input").forEach(e=>e.oninput=()=>{const r=HD.sup[+e.closest("tr").dataset.i],f=e.dataset.f,v=e.value;
         r[f]=f==="tax_codes"?v.split(",").map(x=>x.trim()).filter(Boolean):f==="aliases"?v.split(";").map(x=>x.trim()).filter(Boolean):v;hdSupSave()});
       st.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const r=HD.sup[+b.dataset.del];if(!confirm("Xóa NCC “"+r.display_name+"” khỏi danh sách chuẩn?"))return;HD.sup.splice(+b.dataset.del,1);hdSupSave();renderHdon()})}
