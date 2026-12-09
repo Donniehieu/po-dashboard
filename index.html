@@ -1861,6 +1861,7 @@ dialog input:focus {
   animation: fadeInDown 0.18s ease;
 }
 .pomo[hidden] { display: none; }
+#fRem [hidden] { display: none !important; }
 .pomo h3 {
   margin: 0 0 2px;
   font-size: 14px;
@@ -6653,6 +6654,7 @@ async function openFinRep(){
   /* ---- Tab “Nhắc nhở”: phiếu chưa thanh toán đạt ngưỡng ngày theo từng chặng, soạn sẵn tin nhắn: {xưng hô} {cụm từ hành động} {số PAY…} {tình trạng} {lời kết}. Cấu hình lưu trong trình duyệt. ---- */
   const REM_KEY="qlcv:fin:rem:v1";
   const REM_G=[
+    {id:"nhap",t:"Chờ gửi Phiếu thanh toán cho TP duyệt",ic:"📝",st:"Nháp",from:x=>x.req,days:1,xh:"",act:"",tt:"",nomsg:1},
     {id:"tp",t:"Nhắc trưởng phòng duyệt",ic:"👤",st:"Chờ phê duyệt",from:x=>x.req,days:1,xh:"Anh/chị TP ơi,",act:"nhờ anh/chị duyệt giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"},
     {id:"ktt",t:"Nhắc kế toán trưởng duyệt",ic:"✍",st:"KTT duyệt",from:x=>x.tp,days:2,xh:"Anh/chị KTT ơi,",act:"nhờ anh/chị duyệt giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"},
     {id:"chuagui",t:"Nhắc KTNH gửi ĐNTT cho Phòng TC",ic:"📤",st:"Chờ thanh toán",tick:0,from:x=>x.ktt,days:0,xh:"",act:"Cần gửi đề nghị thanh toán cho Phòng TC các phiếu",tt:"(tổng {tong} đ, KTT duyệt lâu nhất {ngay} ngày),"},
@@ -6673,13 +6675,13 @@ async function openFinRep(){
     const box=m.querySelector("#fRem"),c=remCfg();
     box.innerHTML=`<div class="sub" style="margin:8px 0 10px">Lấy các phiếu <b>chưa thanh toán</b> theo bộ lọc <b>công ty</b> và <b>người lập</b> đang chọn ở trên (mặc định: Nguyễn Đức Hiếu). Phiếu đạt số ngày dừng ở chặng đó thì vào danh sách. Tin nhắn = <b>{xưng hô} {cụm từ hành động} {số PAY} {tình trạng} {lời kết}</b>. Trong ô tình trạng dùng <code>{n}</code> số phiếu, <code>{tong}</code> tổng tiền, <code>{ngay}</code> số ngày lâu nhất.</div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><label class="sub">Lời kết chung <input id="rEnd" value="${esc(c.end)}" style="width:220px"></label><button class="btn sm" id="rReset" title="Đặt lại toàn bộ cấu hình nhắc nhở về mặc định">↺ Mặc định</button></div>`+
-    REM_G.map(g=>`<div class="card" style="margin:0 0 12px" data-g="${g.id}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${g.ic} ${esc(g.t)}</b><span class="chip" style="--c:#2563eb" id="rc-${g.id}"></span><span class="sub" id="rs-${g.id}"></span>${g.unc?`<label class="sub" style="display:inline-flex;gap:4px;align-items:center" title="Hiện lại cả các phiếu đã tick “đã gửi UNC” (để bỏ tick nếu tick nhầm)"><input type="checkbox" id="rShowSent"> hiện cả phiếu đã gửi UNC</label>`:""}<span style="flex:1"></span><button class="btn sm" data-cp="${g.id}|msg" style="font-weight:700">📋 Sao chép tin nhắn</button><button class="btn sm" data-img="${g.id}|copy" style="font-weight:700" title="Vẽ bảng thành ảnh rồi sao chép, dán thẳng vào Zalo">🖼 Sao chép ảnh</button></div>
+    REM_G.map(g=>`<div class="card" style="margin:0 0 12px" data-g="${g.id}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${g.ic} ${esc(g.t)}</b><span class="chip" style="--c:#2563eb" id="rc-${g.id}"></span><span class="sub" id="rs-${g.id}"></span>${g.unc?`<label class="sub" style="display:inline-flex;gap:4px;align-items:center" title="Hiện lại cả các phiếu đã tick “đã gửi UNC” (để bỏ tick nếu tick nhầm)"><input type="checkbox" id="rShowSent"> hiện cả phiếu đã gửi UNC</label>`:""}<span style="flex:1"></span><button class="btn sm" data-cp="${g.id}|msg" style="font-weight:700${g.nomsg?";display:none":""}">📋 Sao chép tin nhắn</button><button class="btn sm" data-img="${g.id}|copy" style="font-weight:700" title="Vẽ bảng thành ảnh rồi sao chép, dán thẳng vào Zalo">🖼 Sao chép ảnh</button></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:flex-end">
         <label class="sub">Ngày ≥ <input type="number" min="0" data-k="days" value="${remVal(c,g,"days")}" style="width:60px"></label>
-        <label class="sub">Xưng hô <input data-k="xh" value="${esc(remVal(c,g,"xh"))}" style="width:150px"></label>
-        <label class="sub" style="flex:1;min-width:240px">Cụm từ hành động <input data-k="act" value="${esc(remVal(c,g,"act"))}" style="width:100%"></label>
-        <label class="sub" style="flex:1;min-width:240px">Tình trạng <input data-k="tt" value="${esc(remVal(c,g,"tt"))}" style="width:100%"></label></div>
-      <div class="sub" id="rm-${g.id}" style="padding:8px 10px;background:var(--soft,#f1f5f9);border-radius:8px;white-space:pre-wrap"></div>
+        <label class="sub" ${g.nomsg?'hidden':""}>Xưng hô <input data-k="xh" value="${esc(remVal(c,g,"xh"))}" style="width:150px"></label>
+        <label class="sub" ${g.nomsg?'hidden':""} style="flex:1;min-width:240px">Cụm từ hành động <input data-k="act" value="${esc(remVal(c,g,"act"))}" style="width:100%"></label>
+        <label class="sub" ${g.nomsg?'hidden':""} style="flex:1;min-width:240px">Tình trạng <input data-k="tt" value="${esc(remVal(c,g,"tt"))}" style="width:100%"></label></div>
+      <div class="sub" id="rm-${g.id}" ${g.nomsg?'hidden':""} style="padding:8px 10px;background:var(--soft,#f1f5f9);border-radius:8px;white-space:pre-wrap"></div>
       <div class="tablewrap" style="max-height:200px;overflow:auto;margin-top:8px"><table class="hist" id="rt-${g.id}"></table></div></div>`).join("");
     const save=(g,k,v)=>{const c=remCfg();if(g){(c.g[g]=c.g[g]||{})[k]=v}else c.end=v;remStore(c);remFill()};
     box.querySelector("#rEnd").oninput=e=>save(null,"end",e.target.value);
@@ -6747,8 +6749,8 @@ async function openFinRep(){
       box.querySelector("#rc-"+g.id).textContent=L.length+" phiếu";
       box.querySelector("#rs-"+g.id).textContent=g.unc&&g.noCt?"chưa có dữ liệu bảng Chuyển tiền (mở tab Chuyển tiền để tải)":L.length?`tổng ${fmtN(sum)} đ · lâu nhất ${mx} ngày`:"không có phiếu đạt ngưỡng";
       const tt=String(remVal(c,g,"tt")).replace(/\{n\}/g,L.length).replace(/\{tong\}/g,fmtN(sum)).replace(/\{ngay\}/g,mx);
-      box.querySelector("#rm-"+g.id).textContent=L.length?[remVal(c,g,"xh"),remVal(c,g,"act"),L.map(o=>o.x.no||o.x.id).join(", "),tt,c.end].map(v=>String(v||"").trim()).filter(Boolean).join(" "):"";
-      const head=["Số PAY","Người thụ hưởng","Số tiền","Nguồn TT",...(g.unc?["Ngày làm DNTT"]:[]),g.id==="tp"?"Ngày làm đề nghị":g.unc?"Ngày chuyển tiền":"Số ngày trễ"],rows=L.map(o=>[o.x.no||String(o.x.id),o.x.ncc,fmtN(o.x.amt),o.x.code||"",...(g.unc?[dd(o.x.req)]:[]),g.id==="tp"?dd(o.x.req):g.unc?(o.dt||"")+" ("+o.d+" ngày)":o.d+" ngày"]);
+      box.querySelector("#rm-"+g.id).textContent=L.length&&!g.nomsg?[remVal(c,g,"xh"),remVal(c,g,"act"),L.map(o=>o.x.no||o.x.id).join(", "),tt,c.end].map(v=>String(v||"").trim()).filter(Boolean).join(" "):"";
+      const head=["Số PAY","Người thụ hưởng","Số tiền","Nguồn TT",...(g.unc?["Ngày làm DNTT"]:[]),(g.id==="tp"||g.id==="nhap")?"Ngày làm đề nghị":g.unc?"Ngày chuyển tiền":"Số ngày trễ"],rows=L.map(o=>[o.x.no||String(o.x.id),o.x.ncc,fmtN(o.x.amt),o.x.code||"",...(g.unc?[dd(o.x.req)]:[]),(g.id==="tp"||g.id==="nhap")?dd(o.x.req):g.unc?(o.dt||"")+" ("+o.d+" ngày)":o.d+" ngày"]);
       remData[g.id]={head,rows};
       box.querySelector("#rt-"+g.id).innerHTML=L.length?`<thead><tr>${head.map((h,i)=>`<th data-sk="${(g.unc?["no","ncc","amt","code","req","last"]:["no","ncc","amt","code","last"])[i]}">${esc(h)}</th>`).join("")}${g.unc?"<th>Đã gửi UNC</th>":""}</tr></thead><tbody>`+L.map((o,i)=>`<tr${g.unc&&c.sent[o.nn]?' style="opacity:.55"':""}><td><a href="${FIN_LINK}${esc(o.x.id)}" target="_blank" rel="noopener">${esc(o.x.no||o.x.id)}</a></td>${rows[i].slice(1).map((v,j)=>`<td${j===1?' style="text-align:right"':""}>${esc(v)}</td>`).join("")}${g.unc?`<td style="text-align:center"><input type="checkbox" data-sent="${esc(o.nn)}" ${c.sent[o.nn]?"checked":""} ${viewOnly()?"disabled":""} title="Tick khi đã gửi UNC: phiếu sẽ không còn hiện trong bảng nhắc"></td>`:""}</tr>`).join("")+`</tbody>`:"";
       if(L.length)sortHead(box.querySelector("#rt-"+g.id),rs,remFill);
