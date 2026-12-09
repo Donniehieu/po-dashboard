@@ -6948,7 +6948,8 @@ function hdInstPoll(){clearTimeout(hdInstTimer);const ov=HD.inst&&HD.inst.overal
 function hdRunBox(){
   const r=HD.run||{},st=r.status||"",lbl={pending:"⏳ Đã gửi lệnh, đang chờ tool trên máy tính nhận…",running:"▶ Tool đang chạy…",done:"✅ Chạy xong",error:"⚠ Lỗi",cancel:"⏹ Đang dừng…"}[st]||"Chưa có lần chạy nào từ dashboard";
   const alive=r.alive||r.updated||"";
-  return `<div class="sub"><b>${lbl}</b>${r.updated?" · cập nhật "+esc(r.updated):""}${r.token?` · 🔑 ${esc(r.token)}`:""}${alive?` · tool báo trực tuyến lúc ${esc(alive)}`:""}</div>`+(r.summary?`<pre style="white-space:pre-wrap;margin:6px 0 0;font:12px/1.4 inherit">${esc(r.summary)}</pre>`:"")+((r.log||[]).length?`<details style="margin-top:6px"${st==="running"||st==="pending"?" open":""}><summary class="sub">Nhật ký (${r.log.length} dòng cuối)</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto;margin:4px 0 0;font:12px/1.4 monospace">${esc(r.log.join("\n"))}</pre></details>`:"")}
+  const vb=st==="done"&&r.action!=="login"?` <span style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:6px"><button class="btn sm" data-hdview="list" style="font-weight:700">📄 Xem danh sách hóa đơn</button><button class="btn sm" data-hdview="rev" title="Hóa đơn cần kiểm tra / tải tay">🔎 Cần kiểm tra (${HD.review.length})</button><button class="btn sm" data-hdview="due" title="Xem số hóa đơn đã khớp ở tab Đến hạn TT">📅 Xem ở Đến hạn TT</button></span>`:"";
+  return `<div class="sub"><b>${lbl}</b>${vb}${r.updated?" · cập nhật "+esc(r.updated):""}${r.token?` · 🔑 ${esc(r.token)}`:""}${alive?` · tool báo trực tuyến lúc ${esc(alive)}`:""}</div>`+(r.summary?`<pre style="white-space:pre-wrap;margin:6px 0 0;font:12px/1.4 inherit">${esc(r.summary)}</pre>`:"")+((r.log||[]).length?`<details style="margin-top:6px"${st==="running"||st==="pending"?" open":""}><summary class="sub">Nhật ký (${r.log.length} dòng cuối)</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto;margin:4px 0 0;font:12px/1.4 monospace">${esc(r.log.join("\n"))}</pre></details>`:"")}
 /* Danh sách NCC chuẩn lấy luôn từ tab Công nợ NCC của dashboard: NCC nào chưa có thì tự thêm (trừ NCC đã bấm xóa), không cần chạy tool để nạp */
 function hdSupSync(){
   const S=nccSheets();if(!S)return;
@@ -7107,6 +7108,10 @@ function renderHdon(){
     $("#hdStop").onclick=async()=>{if(!HD.run||!["pending","running"].includes(HD.run.status))return toast("Không có lần chạy nào đang chạy.",true);
       try{HD.run=Object.assign({},HD.run,{status:"cancel"});await hdSend("invoice-run.json",HD.run,"Dashboard: dừng tool hóa đơn");toast("Đã gửi lệnh Dừng.");renderHdon();hdPoll()}catch(e){toast("Không gửi được lệnh dừng: "+e.message,true)}};
   }
+  $("#hdRun").onclick=e=>{const b=e.target.closest("[data-hdview]");if(!b)return;const k=b.dataset.hdview;
+    if(k==="due"){state.active="duett";renderTabs();render();scrollTo(0,0);return}
+    const el=k==="rev"?$("#hdRevD"):$("#hdTbl").closest(".card");if(k==="rev"&&el){el.open=true;HD.showRev=true}
+    if(el){el.scrollIntoView({behavior:"smooth",block:"start"});el.classList.remove("tdflash");void el.offsetWidth;el.classList.add("tdflash")}};
   hdPoll();hdInstPoll();
 }
 function renderDueTt(){
