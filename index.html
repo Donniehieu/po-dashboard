@@ -7065,7 +7065,7 @@ function renderHdon(){
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:8px 0">
       ${inp("hdOut","Thư mục lưu (trên máy chạy tool; trống = mặc định HoaDonNCC)",cfg.output_dir,300)}
       ${inp("hdFrom","Từ ngày",cfg.from,140,"date")}${inp("hdTo","Đến ngày",cfg.to,140,"date")}
-      ${inp("hdAcc","Tài khoản Gmail",cfg.gmail_account,220)}
+      ${inp("hdAcc","Tài khoản Gmail",cfg.gmail_account,220)}${inp("hdTol","Dung sai ngày khớp HĐ ↔ ngày nhập kho (±ngày)",cfg.tol!=null?cfg.tol:HD_TOL,150,"number")}
       <label class="sub" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="hdForce" ${cfg.force?"checked":""} ${dis}>Tải lại (bỏ qua lịch sử đã tải)</label></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:8px 0">
       ${inp("hdKw","Từ khóa tiêu đề mail (cách nhau dấu phẩy; trống = tất cả)",(cfg.subject_keywords||[]).join(", "),340)}
@@ -7101,11 +7101,11 @@ function renderHdon(){
   $("#hdXlsx").onclick=()=>{if(!L.length)return toast("Không có hóa đơn để xuất.",true);downloadXlsx("HoaDon",["STT","Tên người bán","Tên người mua","Số hóa đơn","Ngày hóa đơn","Giá trị hóa đơn","Nguồn","Link mail"],L.map(v=>[v.stt,v.seller,v.buyer,v.no,hdDate(v.date),v.total,v.via==="attachment"?"File đính kèm":v.via==="link"?"Qua link":"",v.mail||""]),"DanhSachHoaDon_"+ktnhToday()+".xlsx")};
   const readCfg=()=>{const c=HD.cfg;c.output_dir=$("#hdOut").value.trim();c.from=$("#hdFrom").value;c.to=$("#hdTo").value;c.gmail_account=$("#hdAcc").value.trim();c.force=$("#hdForce").checked;
     c.subject_keywords=$("#hdKw").value.split(",").map(s=>s.trim()).filter(Boolean);if($("#hdSup"))c.suppliers=$("#hdSup").value.split(";").map(s=>s.trim()).filter(Boolean);else c.suppliers=[...m.querySelectorAll("[data-pick]")].filter(e=>e.checked).map(e=>e.dataset.pick);c.import_dir=$("#hdImp").value.trim();
-    c.excel_name=$("#hdXl").value.trim()||"HoaDon.xlsx";c.month_folder_format=$("#hdMf").value.trim()||"%Y-%m";c.max_link_downloads=Math.max(1,+$("#hdMx").value||8);c.workers=Math.max(1,+$("#hdWk").value||4);c.use_browser=$("#hdBr").checked;c.save_files=$("#hdSv").checked;c.note=$("#hdNote").value;
+    c.excel_name=$("#hdXl").value.trim()||"HoaDon.xlsx";c.month_folder_format=$("#hdMf").value.trim()||"%Y-%m";c.max_link_downloads=Math.max(1,+$("#hdMx").value||8);c.workers=Math.max(1,+$("#hdWk").value||4);c.use_browser=$("#hdBr").checked;c.save_files=$("#hdSv").checked;{const v=Math.max(0,Math.min(365,parseInt($("#hdTol").value)));if(!isNaN(v)){c.tol=v;if(v!==HD_TOL){HD_TOL=v;store.set("hdTol",v);HD.memo=null}}}c.note=$("#hdNote").value;
     c.auto={enabled:$("#hdAuto").checked,times:$("#hdAutoT").value.split(",").map(x=>x.trim()).filter(x=>/^\d{1,2}:\d{2}$/.test(x)),days_back:Math.max(0,Math.min(365,+$("#hdAutoB").value||7))};
     c.my_companies=Object.fromEntries($("#hdMc").value.split(String.fromCharCode(10)).map(l=>l.split("=")).filter(a=>a.length>=2&&a[0].trim()).map(a=>[a[0].trim(),a.slice(1).join("=").trim()]));return c};
   if(!ro){
-    ["hdOut","hdFrom","hdTo","hdAcc","hdForce","hdKw","hdSup","hdImp","hdXl","hdMf","hdMx","hdWk","hdBr","hdSv","hdMc","hdAuto","hdAutoT","hdAutoB","hdNote"].forEach(id=>{const e=$("#"+id);if(e)e.oninput=e.onchange=()=>{readCfg();hdCfgSave()}});
+    ["hdOut","hdFrom","hdTo","hdAcc","hdForce","hdKw","hdSup","hdImp","hdXl","hdMf","hdMx","hdWk","hdBr","hdSv","hdTol","hdMc","hdAuto","hdAutoT","hdAutoB","hdNote"].forEach(id=>{const e=$("#"+id);if(e)e.oninput=e.onchange=()=>{readCfg();hdCfgSave()}});
     m.querySelectorAll("[data-pick]").forEach(e=>e.onchange=()=>{readCfg();hdCfgSave();const sm=e.closest("details").querySelector("summary");sm.textContent=HD.cfg.suppliers.length?HD.cfg.suppliers.length+" NCC đã chọn":"Tất cả NCC"});
     const sal=$("#hdSupAll");if(sal)sal.onclick=()=>{m.querySelectorAll("[data-pick]").forEach(e=>{e.checked=false});readCfg();hdCfgSave();renderHdon()};
     const st=$("#hdSupT");if(st){st.querySelectorAll("tr[data-i] input").forEach(e=>e.oninput=()=>{const r=HD.sup[+e.closest("tr").dataset.i],f=e.dataset.f,v=e.value;
