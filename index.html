@@ -6893,14 +6893,14 @@ const HD={temps:store.get("hdTemp")||[],inv:[],review:[],updated:"",run:null,cfg
 const hdJson=o=>o&&o.buf?JSON.parse(new TextDecoder().decode(o.buf)):null;
 const hdDefCfg=()=>{const t=new Date(),p=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());return {output_dir:"",from:iso(new Date(t.getFullYear(),t.getMonth(),1)),to:iso(t),gmail_account:"",force:false,subject_keywords:["hóa đơn"],suppliers:[],import_dir:""}};
 async function hdLoad(force){
-  if(HD.busy)return;HD.busy=true;HD.tried=true;HD.err="";
+  if(HD.busy)return;HD.busy=true;HD.tried=true;HD.lastLoad=Date.now();HD.err="";
   try{
     if(!force){const c=await kvGet("hd:inv");if(c&&c.j&&!HD.loaded){HD.inv=c.j.invoices||[];HD.review=c.j.review||[];HD.updated=c.j.updated||"";HD.loaded=true;HD.memo=null;hdRedraw()}}
     if(ghReady()){
       const [a,b,c,tp]=await Promise.all([ghFetchPath(dataDir()+"invoices.json","hd:raw:inv").catch(e=>{throw e}),ghFetchPath(dataDir()+"invoice-config.json","hd:raw:cfg").catch(()=>null),ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run").catch(()=>null),ghFetchPath(dataDir()+"invoice-temp.json","hd:raw:tmp").catch(()=>null)]);
       {const t=hdJson(tp);if(Array.isArray(t)){HD.temps=t;store.set("hdTemp",t)}}
       const j=hdJson(a);if(j){HD.inv=j.invoices||[];HD.review=j.review||[];HD.updated=j.updated||"";kvSet("hd:inv",{j})}
-      HD.cfg=Object.assign(hdDefCfg(),hdJson(b)||{});HD.run=hdJson(c);HD.loaded=true;HD.memo=null;
+      HD.cfg=Object.assign(hdDefCfg(),hdJson(b)||{});if(HD.cfg.tol!=null){const v=Math.max(0,Math.min(365,parseInt(HD.cfg.tol)));if(!isNaN(v)){HD_TOL=v;store.set("hdTol",v)}}HD.run=hdJson(c);HD.loaded=true;HD.memo=null;
     }else{HD.cfg=HD.cfg||hdDefCfg();HD.err=HD.loaded?"":"Chưa nhập mã truy cập GitHub nên chưa tải được danh sách hóa đơn."}
   }catch(e){HD.err="Không tải được danh sách hóa đơn: "+e.message}
   HD.busy=false;hdRedraw();if(HD.inv.length!==HD.nTab){HD.nTab=HD.inv.length;renderTabs()}
@@ -6935,12 +6935,15 @@ function hdRunBox(){
   const r=HD.run||{},st=r.status||"",lbl={pending:"⏳ Đã gửi lệnh, đang chờ tool trên máy tính nhận…",running:"▶ Tool đang chạy…",done:"✅ Chạy xong",error:"⚠ Lỗi",cancel:"⏹ Đang dừng…"}[st]||"Chưa có lần chạy nào từ dashboard";
   const alive=r.alive||r.updated||"";
   return `<div class="sub"><b>${lbl}</b>${r.updated?" · cập nhật "+esc(r.updated):""}${alive?` · tool báo trực tuyến lúc ${esc(alive)}`:""}</div>`+(r.summary?`<pre style="white-space:pre-wrap;margin:6px 0 0;font:12px/1.4 inherit">${esc(r.summary)}</pre>`:"")+((r.log||[]).length?`<details style="margin-top:6px"${st==="running"||st==="pending"?" open":""}><summary class="sub">Nhật ký (${r.log.length} dòng cuối)</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto;margin:4px 0 0;font:12px/1.4 monospace">${esc(r.log.join("\n"))}</pre></details>`:"")}
+let hdCfgT=null; // tự lưu cấu hình lên GitHub (máy có quyền sửa): máy khác mở tab sẽ lấy cấu hình chung này
+function hdCfgSave(){if(viewOnly()||!ghReady())return;HD.dirty=true;clearTimeout(hdCfgT);hdCfgT=setTimeout(async()=>{try{await hdSend("invoice-config.json",HD.cfg,"Dashboard: cấu hình tool hóa đơn (tự lưu)");HD.dirty=false}catch(e){toast("Chưa lưu được cấu hình lên GitHub: "+e.message,true)}},1200)}
 async function hdSend(name,obj,msg){await ghPutPath(dataDir()+name,new TextEncoder().encode(JSON.stringify(obj,null,1)),msg)}
 function hdPoll(){clearTimeout(HD.timer);const st=HD.run&&HD.run.status;if(!(st==="pending"||st==="running"||st==="cancel")||state.active!=="hdon")return;
   HD.timer=setTimeout(async()=>{try{const o=await ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run"),was=st;HD.run=hdJson(o);
       if(was!==(HD.run&&HD.run.status)&&HD.run&&(HD.run.status==="done"||HD.run.status==="error"))await hdLoad(true);else{const b=$("#hdRun");if(b)b.innerHTML=hdRunBox()}}catch(e){}hdPoll()},6000)}
 function renderHdon(){
   if(!HD.tried)hdLoad();
+  else{const ae=document.activeElement;if(!HD.busy&&!HD.dirty&&Date.now()-(HD.lastLoad||0)>45000&&!(ae&&ae.closest&&ae.closest("#main")&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))hdLoad(true)} // vào tab: lấy lại cấu hình/dữ liệu mới nhất từ GitHub
   const cfg=HD.cfg=HD.cfg||hdDefCfg(),ro=viewOnly(),q=NCC.fold(HD.q).trim();
   const F=HD.from||"",T=HD.to||"";
   let L=HD.inv.filter(v=>(!q||NCC.fold([v.seller,v.buyer,v.no].join(" ")).includes(q))&&(!F||(v.date||"")>=F)&&(!T||(v.date||"")<=T));
@@ -6975,6 +6978,7 @@ function renderHdon(){
   const readCfg=()=>{const c=HD.cfg;c.output_dir=$("#hdOut").value.trim();c.from=$("#hdFrom").value;c.to=$("#hdTo").value;c.gmail_account=$("#hdAcc").value.trim();c.force=$("#hdForce").checked;
     c.subject_keywords=$("#hdKw").value.split(",").map(s=>s.trim()).filter(Boolean);c.suppliers=$("#hdSup").value.split(";").map(s=>s.trim()).filter(Boolean);c.import_dir=$("#hdImp").value.trim();return c};
   if(!ro){
+    ["hdOut","hdFrom","hdTo","hdAcc","hdForce","hdKw","hdSup","hdImp"].forEach(id=>{const e=$("#"+id);e.oninput=e.onchange=()=>{readCfg();hdCfgSave()}});
     $("#hdSave").onclick=async()=>{try{await hdSend("invoice-config.json",readCfg(),"Dashboard: lưu cấu hình tool hóa đơn");toast("Đã lưu cấu hình tool hóa đơn.")}catch(e){toast("Không lưu được: "+e.message,true)}};
     $("#hdGo").onclick=async()=>{const c=readCfg();if(!c.output_dir)return toast("Nhập thư mục lưu (trên máy chạy tool) trước.",true);if(c.to<c.from)return toast("Ngày kết thúc phải sau ngày bắt đầu.",true);
       try{await hdSend("invoice-config.json",c,"Dashboard: lưu cấu hình tool hóa đơn");HD.run={id:Date.now(),status:"pending",requested:new Date().toISOString().slice(0,19).replace("T"," "),log:[],summary:""};await hdSend("invoice-run.json",HD.run,"Dashboard: yêu cầu chạy tool hóa đơn");toast("Đã gửi lệnh. Tool trên máy tính sẽ nhận trong ~20 giây.");renderHdon();hdPoll()}catch(e){toast("Không gửi được lệnh: "+e.message,true)}};
@@ -7003,7 +7007,7 @@ function renderDueTt(){
    <div class="card scroll-x"><table class="mini duett"><thead><tr><th></th><th style="text-align:right">STT</th><th>Mã PO</th><th style="text-align:right">Giá trị</th><th>Số hóa đơn</th><th>Ngày nhập kho</th><th style="text-align:right">Số ngày CN</th><th>Hạn TT</th><th>Còn lại</th><th>Tiến độ</th></tr></thead><tbody>`+
    (L.length?dueGroups(L):`<tr><td colspan="10" class="sub" style="padding:16px">Không có PO nào đến hạn thanh toán.</td></tr>`)+`</tbody></table></div>`);
   const dwGo=()=>{const v=Math.max(0,Math.min(365,parseInt($("#dueWarnN").value)));if(isNaN(v))return;DUE_WARN=v;store.set("dueWarn",v);renderDueTt()};
-  $("#hdTolN").onchange=e=>{const v=Math.max(0,Math.min(365,parseInt(e.target.value)));if(isNaN(v))return;HD_TOL=v;store.set("hdTol",v);renderDueTt()};
+  $("#hdTolN").onchange=e=>{const v=Math.max(0,Math.min(365,parseInt(e.target.value)));if(isNaN(v))return;HD_TOL=v;store.set("hdTol",v);HD.cfg=HD.cfg||hdDefCfg();HD.cfg.tol=v;hdCfgSave();renderDueTt()};
   const mk=$("#dueMk");if(mk)mk.onclick=async()=>{if(viewOnly())return toast(VIEW_MSG,true);
     const sel=d.rows.filter(x=>dueSel.has(x.code));if(sel.length<2)return toast("Tick ít nhất 2 PO của cùng một NCC để gộp.",true);
     if(new Set(sel.map(x=>x.sup)).size>1)return toast("Chỉ gộp được các PO của cùng một NCC.",true);
