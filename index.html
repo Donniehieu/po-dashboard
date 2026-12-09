@@ -7247,7 +7247,7 @@ function renderClockTab(){
   clkTick();
 }
 /* ============ Chuyển tiền: đọc sheet CHUYEN_TIEN bằng tài khoản Google đang đăng nhập, thông qua loader Tampermonkey (bản 2.2.0+, chạy trên chính trang dashboard). Tải cùng lúc với đồng bộ Odoo. Dữ liệu chỉ nằm trong bộ nhớ trang, không ghi vào repo hay localStorage ============ */
-const CT_KEY="qlcv:ctien",CT={rows:null,q:"",shown:200,busy:false,err:"",at:"",noHead:!!store.get("ctNoHead")};
+const CT_KEY="qlcv:ctien",CT={sort:{k:"",dir:1},rows:null,q:"",shown:200,busy:false,err:"",at:"",noHead:!!store.get("ctNoHead")};
 const ctCfg=()=>Object.assign({link:"",sheet:"CHUYEN_TIEN"},store.get(CT_KEY)||{});
 const ctIdOf=link=>{const l=String(link||"").trim(),m=/\/d\/([A-Za-z0-9_-]{20,})/.exec(l);return m?m[1]:(/^[A-Za-z0-9_-]{20,}$/.test(l)?l:"")};
 const ctId=()=>ctIdOf(ctCfg().link);
@@ -7332,6 +7332,15 @@ async function ctLoad(mode){
   CT.busy=false;if(state.active==="ctien")renderCtien();
   if(CT.rows&&!CT.err){try{const n=ctApplyNotes();if(!n&&state.active==="today"&&state.sheets.length)render()}catch(e){console.error(e)}} // dữ liệu mới: note lại cho phiếu thanh toán
 }
+/* Lọc theo ô tìm + sắp xếp theo cột đang bấm tiêu đề: cột toàn ngày (dd/mm/yyyy) sắp theo ngày, cột toàn số sắp theo số, còn lại theo chữ */
+function ctView(){
+  const rows=CT.rows||[],head=rows[0]||[],q=CT.q.toLowerCase(),all=rows.slice(1),L=q?all.filter(r=>r.some(x=>String(x).toLowerCase().includes(q))):all;
+  const k=CT.sort&&CT.sort.k!==""?+CT.sort.k:-1;if(!(k>=0&&k<head.length))return L;
+  const vals=all.map(r=>String(r[k]??"").trim()).filter(Boolean),isD=vals.length&&vals.every(v=>/^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}$/.test(v)),
+    num=v=>{v=String(v).replace(/[\s₫đ]/gi,"");if(/^-?\d{1,3}([.,]\d{3})+([.,]\d+)?$/.test(v)){const dm=v.match(/[.,](\d{1,2})$/);v=dm&&!/[.,]\d{3}$/.test(v)?v.slice(0,-dm[0].length).replace(/[.,]/g,"")+"."+dm[1]:v.replace(/[.,]/g,"")}else v=v.replace(",",".");return Number(v)},
+    isN=!isD&&vals.length&&vals.every(v=>!isNaN(num(v))),
+    f=isD?r=>{const m=String(r[k]??"").trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);return m?new Date(+(m[3].length===2?"20"+m[3]:m[3]),m[2]-1,+m[1]).getTime():""}:isN?r=>{const v=String(r[k]??"").trim();return v===""?"":num(v)}:r=>String(r[k]??"").trim();
+  return sortBy(L,{c:f},{k:"c",dir:CT.sort.dir})}
 function renderCtien(){
   const c=ctCfg(),ok=!!ctId();
   let d=CT.draft||c;const names=CT.sheets&&CT.sheets.id===ctIdOf(d.link)?CT.sheets.names:null;
@@ -7346,18 +7355,19 @@ function renderCtien(){
   let body="";
   if(!CT.rows)body=CT.busy?`<div class="note">Đang tải dữ liệu từ Google Sheet…</div>`:(bad||`<div class="note">${ok?"Bấm “Tải lại” để lấy dữ liệu.":"Nhập link Google Sheet nguồn ở trên để bắt đầu."}</div>`);
   else{
-    const head=CT.rows[0]||[],q=CT.q.toLowerCase(),all=CT.rows.slice(1),L=q?all.filter(r=>r.some(x=>String(x).toLowerCase().includes(q))):all,show=L.slice(0,CT.shown);
-    const th=CT.noHead?"":head.map(h=>`<th style="background:#1a73e8;color:#fff;border:1px solid #8a8a8a;padding:6px 8px;position:sticky;top:0;white-space:nowrap">${esc(h)}</th>`).join("");
+    const head=CT.rows[0]||[],q=CT.q.toLowerCase(),L=ctView(),show=L.slice(0,CT.shown);
+    const th=CT.noHead?"":head.map((h,i)=>`<th data-sk="${i}" style="background:#1a73e8;color:#fff;border:1px solid #8a8a8a;padding:6px 8px;position:sticky;top:0;white-space:nowrap">${esc(h)}</th>`).join("");
     const tr=show.map(r=>`<tr>${head.map((_,i)=>`<td style="border:1px solid #bdbdbd;padding:4px 8px;white-space:nowrap;${i===2?"text-align:right":""}">${esc(r[i]??"")}</td>`).join("")}</tr>`).join("");
     body=`${bad}<div class="sub" style="margin:0 0 6px">${L.length} dòng${q?" khớp tìm kiếm":""} · cập nhật lần cuối ${esc(CT.at)} · lưu trên máy${CT.busy?" · ⏳ đang cập nhật…":""}${L.length>show.length?` · đang hiện ${show.length}`:""}</div>
-      <div style="overflow:auto;max-height:70vh"><table style="border-collapse:collapse;font-size:13px">${CT.noHead?"":`<thead><tr>${th}</tr></thead>`}<tbody>${tr}</tbody></table></div>
+      <div style="overflow:auto;max-height:70vh"><table id="ctTbl" style="border-collapse:collapse;font-size:13px">${CT.noHead?"":`<thead><tr>${th}</tr></thead>`}<tbody>${tr}</tbody></table></div>
       ${L.length>show.length?`<button class="btn sm" id="ctMore" style="margin-top:8px">Hiện thêm 500 dòng</button>`:""}`;
   }
   setMain(`<div class="toolbar"><input type="search" id="ctq" placeholder="Tìm trong bảng chuyển tiền…" value="${esc(CT.q)}"><button class="btn sm" id="ctReload" ${ok?"":"disabled"}>↻ Tải lại</button><button class="btn sm" id="ctHead" title="Ẩn / hiện dòng tiêu đề của bảng">${CT.noHead?"👁 Hiện tiêu đề":"🙈 Ẩn tiêu đề"}</button><button class="btn sm" id="ctImp" title="Nhập bảng chuyển tiền từ file Excel (.xlsx), dòng đầu là tiêu đề. Dữ liệu nhập thay cho bản đang hiện trên máy này; lần tải lại từ Google Sheet sẽ ghi đè">⬆ Nhập Excel</button><input type="file" id="ctFile" accept=".xlsx,.xlsm" hidden><button class="btn sm" id="ctExp" ${CT.rows?"":"disabled"} title="Xuất bảng chuyển tiền (đang lọc theo ô tìm kiếm) ra file Excel .xlsx">⬇ Xuất Excel</button></div>${cfg}${body}`);
+  if($("#ctTbl")&&!CT.noHead)sortHead($("#ctTbl"),CT.sort,renderCtien);
   $("#ctq").oninput=e=>{CT.q=e.target.value;CT.shown=200;const p=e.target.selectionStart;renderCtien();const n=$("#ctq");n.focus();n.setSelectionRange(p,p)};
   $("#ctReload").onclick=()=>ctLoad("manual");
   $("#ctHead").onclick=()=>{CT.noHead=!CT.noHead;store.set("ctNoHead",CT.noHead?1:0);renderCtien()};
-  $("#ctExp").onclick=()=>{if(!CT.rows)return;const q=CT.q.toLowerCase(),all=CT.rows.slice(1),L=q?all.filter(r=>r.some(x=>String(x).toLowerCase().includes(q))):all;
+  $("#ctExp").onclick=()=>{if(!CT.rows)return;const L=ctView();
     downloadXlsx("CHUYEN_TIEN",CT.rows[0].map(String),L.map(r=>CT.rows[0].map((_,i)=>r[i]??"")),"chuyen-tien-"+new Date().toISOString().slice(0,10)+".xlsx")};
   $("#ctImp").onclick=()=>$("#ctFile").click();
   $("#ctFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
