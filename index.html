@@ -6917,6 +6917,15 @@ const hdDay=v=>v instanceof Date?new Date(v.getFullYear(),v.getMonth(),v.getDate
 const hdIsoDay=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(s||""));return m?new Date(+m[1],+m[2]-1,+m[3]).getTime():NaN};
 /* Người mua trên hóa đơn -> công ty mua của PO: “… Điện Nước Phúc Hà” = PH, “… Dung Quất” = DQ; không nhận ra thì không dùng để loại */
 const hdBuyerCo=n=>{const f=NCC.fold(n||"");return /dung quat/.test(f)?"DQ":/dien nuoc/.test(f)?"PH":""};
+/* Khớp theo toàn bộ PO ở tab PO (không phụ thuộc bộ lọc / cửa sổ ngày của Đến hạn TT); Đến hạn TT chỉ tra kết quả theo mã PO */
+function hdAllPo(){
+  const out=[],S=nccSheets();let find=null;
+  if(S){const items=S.ds.rows.filter(r=>r.v[S.nc.idx]!=null&&String(r.v[S.nc.idx]).trim()).map(r=>({name:String(r.v[S.nc.idx]).trim()})),cache=new Map(items.map(it=>[it,NCC.cands(it.name)])),memo=new Map();
+    find=sup=>{if(memo.has(sup))return memo.get(sup);let n=sup;try{const f=NCC.find(sup,items,cache);if(f.hits.length)n=f.hits[0].name}catch(e){}memo.set(sup,n);return n}}
+  state.sheets.forEach(sh=>{if(!sh.wf)return;const ci=poSupplierOf(sh),ri=sh.cols.find(c=>norm(c.name)==="ngày nhập kho");if(ci==null||!ri||!sh.money)return;
+    sh.rows.forEach(r=>{const code=String(r.v[sh.title]??"").trim(),sup=String(r.v[ci]??"").trim(),rd=dueParseD(r.v[ri.idx]),amt=+r.v[sh.money.idx]||0;
+      if(code&&sup&&rd&&amt>0)out.push({code,sup:find?find(sup):sup,amt,rd,co:dueCoOf(code)})})});
+  return out}
 function hdMatch(rows){
   if(!HD.inv.length||!rows.length)return new Map();
   const sig=HD.inv.length+"|"+HD.updated+"|"+HD_TOL+"|"+JSON.stringify(HD.temps||[])+"|"+rows.map(x=>x.code+":"+x.amt+":"+x.co+":"+hdDay(x.rd)).join(",");if(HD.memo&&HD.memo.sig===sig)return HD.memo.map;
@@ -6927,7 +6936,7 @@ function hdMatch(rows){
   (HD.temps||[]).forEach(t=>{const its=t.items||[];t.items.forEach(it=>inTemp.add(it.code));
     const ds=its.map(it=>hdIsoDay(it.rd)).filter(v=>!isNaN(v));
     units.push({t,codes:its.map(it=>it.code),co:its.length?dueCoOf(its[0].code):"",sup:t.sup,amt:its.reduce((a,it)=>a+(+it.amt||0),0),lo:ds.length?Math.min(...ds):NaN,hi:ds.length?Math.max(...ds):NaN,prio:0})});
-  rows.forEach(x=>{if(inTemp.has(x.code))return;units.push({t:null,codes:[x.code],co:x.co,sup:x.sup,amt:x.amt,lo:hdDay(x.rd),hi:hdDay(x.rd),prio:1+x.left/1e4})});
+  rows.forEach(x=>{if(inTemp.has(x.code))return;units.push({t:null,codes:[x.code],co:x.co,sup:x.sup,amt:x.amt,lo:hdDay(x.rd),hi:hdDay(x.rd),prio:1+(isNaN(hdDay(x.rd))?0:hdDay(x.rd))/1e14})});
   units.sort((a,b)=>a.prio-b.prio).forEach(u=>{if(!(u.amt>0))return;const S=sellerOf(u.sup);if(!S.size)return;
     const i=HD.inv.findIndex((v,k)=>{if(used.has(k)||!S.has(v.seller)||v.total==null||Math.abs(v.total-u.amt)>=1)return false;
       const bc=hdBuyerCo(v.buyer);if(bc&&u.co&&bc!==u.co)return false; // người mua phải đúng công ty mua của PO
@@ -7121,7 +7130,7 @@ function renderHdon(){
 function renderDueTt(){
   const d=dueTtRows(),q=NCC.fold(dueQ).trim();
   if(!HD.tried)hdLoad();
-  {const hm=hdMatch(d.rows);d.rows.forEach(x=>{const o=hm.get(x.code);x.hd=o?o.inv:null;x.hdt=o?o.t:null})}
+  {const hm=hdMatch(hdAllPo());d.rows.forEach(x=>{const o=hm.get(x.code);x.hd=o?o.inv:null;x.hdt=o?o.t:null})}
   const L=d.rows.filter(x=>(!q||NCC.fold(x.sup+" "+x.code).includes(q))&&(!dueOnlyLate||x.left<0));
   const late=d.rows.filter(x=>x.left<0),soon=d.rows.length-late.length,sum=a=>a.reduce((t,x)=>t+x.amt,0);
   const warns=[];
