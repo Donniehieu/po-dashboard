@@ -1316,6 +1316,7 @@ h2.sec {
 .td-sum .chip.go:hover { filter: brightness(.95); text-decoration: underline; }
 @keyframes tdflash { from { box-shadow: 0 0 0 3px var(--brand); } to { box-shadow: 0 0 0 0 transparent; } }
 .tdflash { animation: tdflash 1.4s ease-out; }
+@keyframes hdIdle { from { margin-left: 0; } to { margin-left: 70%; } }
 .attn li.go { cursor: pointer; grid-template-columns: 1fr auto; }
 .attn li.go:hover { border-color: var(--brand); }
 .td-sum {
@@ -6889,7 +6890,7 @@ function dueSelHtml(rows){
   return `☑ <b>Đã chọn ${sel.length} PO · Tổng cần thanh toán: ${fmtN(sm(sel))}</b>${DUE_CO.map(([c,n])=>{const a=sel.filter(x=>x.co===c);return a.length?` · ${esc(n.replace(/ \(.*/,""))}: ${a.length} PO · ${fmtN(sm(a))}`:""}).join("")} <button class="btn sm" id="dueClr">✕ Bỏ chọn</button>${sel.length>=2?` <button class="btn sm" id="dueMk" style="font-weight:700" title="Gộp các PO đã tick (cùng NCC) thành 1 hóa đơn tạm để khớp với 1 hóa đơn VAT">🔗 Gộp thành hóa đơn tạm</button>`:""}`}
 /* ===== Danh sách hóa đơn (tool tải hóa đơn NCC từ Gmail, chạy trên máy có cài tool: python main.py --watch).
    Dữ liệu qua repo dữ liệu: invoices.json (tool ghi), invoice-config.json (cấu hình, dashboard ghi), invoice-run.json (yêu cầu chạy + log). ===== */
-const HD={inst:null,sup:null,temps:store.get("hdTemp")||[],inv:[],review:[],updated:"",run:null,cfg:null,loaded:false,busy:false,err:"",q:"",from:"",to:"",sort:{k:"date",dir:-1},showRev:false,timer:null,memo:null};
+const HD={alive:null,inst:null,sup:null,temps:store.get("hdTemp")||[],inv:[],review:[],updated:"",run:null,cfg:null,loaded:false,busy:false,err:"",q:"",from:"",to:"",sort:{k:"date",dir:-1},showRev:false,timer:null,memo:null};
 const hdJson=o=>o&&o.buf?JSON.parse(new TextDecoder().decode(o.buf)):null;
 const hdDefCfg=()=>{const t=new Date(),p=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());return {output_dir:"",from:iso(new Date(t.getFullYear(),t.getMonth(),1)),to:iso(t),gmail_account:"",force:false,subject_keywords:["hóa đơn"],suppliers:[],import_dir:"",excel_name:"HoaDon.xlsx",month_folder_format:"%Y-%m",max_link_downloads:8,workers:4,use_browser:true,save_files:false,my_companies:{},auto:{enabled:false,times:["08:00","13:00","17:00"],days_back:7}}};
 async function hdLoad(force){
@@ -6897,8 +6898,8 @@ async function hdLoad(force){
   try{
     if(!force){const c=await kvGet("hd:inv");if(c&&c.j&&!HD.loaded){HD.inv=c.j.invoices||[];HD.review=c.j.review||[];HD.updated=c.j.updated||"";HD.loaded=true;HD.memo=null;hdRedraw()}}
     if(ghReady()){
-      const [a,b,c,tp,sp,ins]=await Promise.all([ghFetchPath(dataDir()+"invoices.json","hd:raw:inv").catch(e=>{throw e}),ghFetchPath(dataDir()+"invoice-config.json","hd:raw:cfg").catch(()=>null),ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run").catch(()=>null),ghFetchPath(dataDir()+"invoice-temp.json","hd:raw:tmp").catch(()=>null),ghFetchPath(dataDir()+"invoice-suppliers.json","hd:raw:sup").catch(()=>null),ghFetchPath(dataDir()+"invoice-install.json","hd:raw:ins").catch(()=>null)]);
-      HD.inst=hdJson(ins);
+      const [a,b,c,tp,sp,ins,al]=await Promise.all([ghFetchPath(dataDir()+"invoices.json","hd:raw:inv").catch(e=>{throw e}),ghFetchPath(dataDir()+"invoice-config.json","hd:raw:cfg").catch(()=>null),ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run").catch(()=>null),ghFetchPath(dataDir()+"invoice-temp.json","hd:raw:tmp").catch(()=>null),ghFetchPath(dataDir()+"invoice-suppliers.json","hd:raw:sup").catch(()=>null),ghFetchPath(dataDir()+"invoice-install.json","hd:raw:ins").catch(()=>null),ghFetchPath(dataDir()+"invoice-alive.json","hd:raw:alv").catch(()=>null)]);
+      HD.inst=hdJson(ins);HD.alive=hdJson(al);
       {const t=hdJson(sp);if(Array.isArray(t)&&!HD.supDirty)HD.sup=t}
       {const t=hdJson(tp);if(Array.isArray(t)){HD.temps=t;store.set("hdTemp",t)}}
       const j=hdJson(a);if(j){HD.inv=j.invoices||[];HD.review=j.review||[];HD.updated=j.updated||"";kvSet("hd:inv",{j})}
@@ -6951,17 +6952,26 @@ function hdInstBox(){
   const head={waiting:"⏳ Đã tải file cài đặt, đang chờ bạn bấm đúp file đó trên máy cần chạy tool…",running:"▶ Đang cài đặt"+(i.machine?" trên máy "+esc(i.machine):"")+"…",done:"✅ Cài đặt hoàn tất"+(i.machine?" trên máy "+esc(i.machine):""),error:"❌ Cài đặt gặp lỗi"}[ov]||"";
   const ic={done:"✅",running:"⏵",error:"❌"};
   const rows=ov==="waiting"?"":HD_STEPS.map(([k,l])=>{const s=stp[k]||{},st=s.s||"";return `<div class="sub" style="${st==="running"?"font-weight:700":""}${st===""?";opacity:.55":""}">${ic[st]||"○"} ${esc(l)}${s.m?` — <span style="${st==="error"?"color:var(--bad)":""}">${esc(s.m)}</span>`:""}</div>`}).join("");
-  const alive=(HD.run&&HD.run.alive)||"";
+  const alive=(()=>{const o=hdOnline();return isNaN(o.last)?"":new Date(o.last).toLocaleString("vi-VN")})();
   return `<div style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-top:8px"><div class="sub"><b>${head}</b>${i.updated?" · cập nhật "+esc(i.updated):""}${ov==="done"&&alive?` · tool báo trực tuyến lúc ${esc(alive)}`:""}</div>${rows}</div>`}
 let hdInstTimer=null;
 function hdInstPoll(){clearTimeout(hdInstTimer);const ov=HD.inst&&HD.inst.overall;if(!(ov==="waiting"||ov==="running")||state.active!=="hdon")return;
   hdInstTimer=setTimeout(async()=>{try{const o=await ghFetchPath(dataDir()+"invoice-install.json","hd:raw:ins");HD.inst=hdJson(o);const b=$("#hdInstBox");if(b)b.innerHTML=hdInstBox();
       if(HD.inst&&HD.inst.overall==="done")hdLoad(true)}catch(e){}hdInstPoll()},5000)}
+const hdTs=t=>{const m=String(t||"").match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)(?::(\d+))?/);return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime():NaN};
+const hdAgo=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m<1?"vừa xong":m<60?m+" phút trước":Math.floor(m/60)+" giờ "+(m%60)+" phút trước"};
+/* Tool báo online mỗi 5 phút (invoice-alive.json) hoặc khi đang chạy (updated); quá 20 phút không thấy gì = coi như đã tắt */
+function hdOnline(){const r=HD.run||{},a=HD.alive||{},ts=[hdTs(a.alive),hdTs(r.alive),(r.status==="running"||r.status==="done"||r.status==="error")?hdTs(r.updated):NaN].filter(v=>!isNaN(v)),last=ts.length?Math.max(...ts):NaN;
+  return {last,on:!isNaN(last)&&Date.now()-last<=20*6e4,machine:a.machine||"",token:a.token||""}}
 function hdRunBox(){
   const r=HD.run||{},st=r.status||"",lbl={pending:"⏳ Đã gửi lệnh, đang chờ tool trên máy tính nhận…",running:"▶ Tool đang chạy…",done:"✅ Chạy xong",error:"⚠ Lỗi",cancel:"⏹ Đang dừng…"}[st]||"Chưa có lần chạy nào từ dashboard";
-  const alive=r.alive||r.updated||"";
+  const on=hdOnline(),waited=hdTs(r.requested);
+  const live=on.on?`<span style="color:var(--ok)">🟢 Tool đang trực tuyến${on.machine?" ("+esc(on.machine)+")":""} · báo ${hdAgo(Date.now()-on.last)}</span>`:`<span style="color:var(--bad)">🔴 Tool không phản hồi${isNaN(on.last)?"":" từ "+esc(new Date(on.last).toLocaleString("vi-VN"))+" ("+hdAgo(Date.now()-on.last)+")"}</span>`;
+  const warn=!on.on&&(st==="pending"||st==="running")?`<div class="sub" style="margin-top:6px;padding:6px 10px;border:1px solid var(--bad);border-radius:8px;color:var(--bad)">⚠ Lệnh đang chờ nhưng tool trên máy tính không phản hồi — rất có thể cửa sổ tool đã bị đóng hoặc máy đã khởi động lại. Mở lại bằng cách bấm đúp <b>chay_nen_watch.bat</b> trong thư mục <b>%USERPROFILE%\\HoaDonMail</b> (lệnh đang chờ sẽ tự chạy ngay).</div>`:"";
+  const pg=r.progress&&r.progress.total>0&&st==="running"?(()=>{const d=Math.min(r.progress.done,r.progress.total),pc=Math.round(d*100/r.progress.total);return `<div style="margin-top:6px"><div class="sub">Tiến trình: <b>${d}/${r.progress.total}</b> (${pc}%)</div><div style="height:10px;border-radius:6px;background:var(--soft);overflow:hidden"><div style="height:100%;width:${pc}%;background:var(--brand);transition:width .4s"></div></div></div>`})():(st==="running"?`<div class="sub" style="margin-top:6px">Đang chuẩn bị (đăng nhập Gmail, tìm mail)…</div><div style="height:10px;border-radius:6px;background:var(--soft);overflow:hidden"><div style="height:100%;width:30%;background:var(--brand);opacity:.5;animation:hdIdle 1.2s ease-in-out infinite alternate"></div></div>`:"");
+  const wt=st==="pending"&&!isNaN(waited)?` · đã chờ ${hdAgo(Date.now()-waited).replace(" trước","")}`:"";
   const vb=st==="done"&&r.action!=="login"?` <span style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:6px"><button class="btn sm" data-hdview="list" style="font-weight:700">📄 Xem danh sách hóa đơn</button><button class="btn sm" data-hdview="rev" title="Hóa đơn cần kiểm tra / tải tay">🔎 Cần kiểm tra (${HD.review.length})</button><button class="btn sm" data-hdview="due" title="Xem số hóa đơn đã khớp ở tab Đến hạn TT">📅 Xem ở Đến hạn TT</button></span>`:"";
-  return `<div class="sub"><b>${lbl}</b>${vb}${r.updated?" · cập nhật "+esc(r.updated):""}${r.token?` · 🔑 ${esc(r.token)}`:""}${alive?` · tool báo trực tuyến lúc ${esc(alive)}`:""}</div>`+(r.summary?`<pre style="white-space:pre-wrap;margin:6px 0 0;font:12px/1.4 inherit">${esc(r.summary)}</pre>`:"")+((r.log||[]).length?`<details style="margin-top:6px"${st==="running"||st==="pending"?" open":""}><summary class="sub">Nhật ký (${r.log.length} dòng cuối)</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto;margin:4px 0 0;font:12px/1.4 monospace">${esc(r.log.join("\n"))}</pre></details>`:"")}
+  return `<div class="sub"><b>${lbl}</b>${wt}${vb}${r.updated?" · cập nhật "+esc(r.updated):""}${on.token||r.token?` · 🔑 ${esc(on.token||r.token)}`:""}</div><div class="sub" style="margin-top:4px">${live}</div>${warn}${pg}`+(r.summary?`<pre style="white-space:pre-wrap;margin:6px 0 0;font:12px/1.4 inherit">${esc(r.summary)}</pre>`:"")+((r.log||[]).length?`<details style="margin-top:6px"${st==="running"||st==="pending"?" open":""}><summary class="sub">Nhật ký (${r.log.length} dòng cuối)</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto;margin:4px 0 0;font:12px/1.4 monospace">${esc(r.log.join("\n"))}</pre></details>`:"")}
 /* Danh sách NCC chuẩn lấy luôn từ tab Công nợ NCC của dashboard: NCC nào chưa có thì tự thêm (trừ NCC đã bấm xóa), không cần chạy tool để nạp */
 function hdSupSync(){
   const S=nccSheets();if(!S)return;
@@ -6976,7 +6986,7 @@ let hdCfgT=null; // tự lưu cấu hình lên GitHub (máy có quyền sửa): 
 function hdCfgSave(){if(viewOnly()||!ghReady())return;HD.dirty=true;clearTimeout(hdCfgT);hdCfgT=setTimeout(async()=>{try{await hdSend("invoice-config.json",HD.cfg,"Dashboard: cấu hình tool hóa đơn (tự lưu)");HD.dirty=false}catch(e){toast("Chưa lưu được cấu hình lên GitHub: "+e.message,true)}},1200)}
 async function hdSend(name,obj,msg){await ghPutPath(dataDir()+name,new TextEncoder().encode(JSON.stringify(obj,null,1)),msg)}
 function hdPoll(){clearTimeout(HD.timer);const st=HD.run&&HD.run.status;if(!(st==="pending"||st==="running"||st==="cancel")||state.active!=="hdon")return;
-  HD.timer=setTimeout(async()=>{try{const o=await ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run"),was=st;HD.run=hdJson(o);
+  HD.timer=setTimeout(async()=>{try{const o=await ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run"),was=st;HD.run=hdJson(o);try{HD.alive=hdJson(await ghFetchPath(dataDir()+"invoice-alive.json","hd:raw:alv"))}catch(e){}
       if(was!==(HD.run&&HD.run.status)&&HD.run&&(HD.run.status==="done"||HD.run.status==="error"))await hdLoad(true);else{const b=$("#hdRun");if(b)b.innerHTML=hdRunBox()}}catch(e){}hdPoll()},6000)}
 /* File cài đặt 1 lần bấm (Windows): tải tool từ dashboard, giải nén vào %USERPROFILE%\HoaDonMail, ghi token GitHub + đường dẫn vào settings.json,
    cài thư viện, cho chạy nền khi bật máy và chạy luôn. Tạo ngay trên trình duyệt này (chứa mã truy cập GitHub của máy này, nên xóa file sau khi chạy). */
