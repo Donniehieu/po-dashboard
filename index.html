@@ -6862,7 +6862,7 @@ const DUE_CO=[["PH","Cty DNPH (Điện Nước Phúc Hà)"],["DQ","Cty Phúc Hà
 const dueCoOf=code=>/^POKDQ/i.test(code)?"DQ":"PH"; // cùng quy tắc với nccDebtRows
 /* Gom Công ty mua -> NCC -> PO; công ty/NCC có PO gấp nhất (quá hạn nhiều nhất / còn ít ngày nhất) lên trên, trong NCC thì PO gấp lên trước. STT đánh lại từ 1 trong mỗi công ty */
 function hdCell(x){const h=x.hd,t=x.hdt;
-  const a=h?(h.mail?`<a href="${esc(h.mail)}" target="_blank" rel="noopener" title="Mở mail chứa hóa đơn (${esc(h.seller)}, ${fmtN(h.total)} đ, ngày ${hdDate(h.date)})">${esc(h.no)}</a>`:esc(h.no)):"";
+  const a=h?(h.mail?`<a href="${esc(h.mail)}" target="_blank" rel="noopener" title="Mở mail chứa hóa đơn (${esc(h.seller)} → ${esc(h.buyer||"")}, ${fmtN(h.total)} đ, ngày ${hdDate(h.date)})">${esc(h.no)}</a>`:esc(h.no)):"";
   if(!t)return a;const un=`<button class="btn sm" data-hdtun="${esc(t.id)}" title="Bỏ nhóm hóa đơn tạm ${esc(t.id)} (các PO về lẻ)" style="padding:0 5px">✕</button>`;
   return (a||`<span class="chip" style="--c:#7c3aed" title="Hóa đơn tạm gộp ${t.items.length} PO, tổng ${fmtN(t.items.reduce((s,i)=>s+(+i.amt||0),0))} đ. Chưa có hóa đơn VAT khớp.">${esc(t.id)} · tạm</span>`)+(a?` <span class="sub">(${esc(t.id)})</span>`:"")+" "+un}
 function dueGroups(L){
@@ -6915,19 +6915,22 @@ const hdDate=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(s||""));return m?m
 let HD_TOL=Math.max(0,Math.min(365,parseInt(store.get("hdTol"))||15));
 const hdDay=v=>v instanceof Date?new Date(v.getFullYear(),v.getMonth(),v.getDate()).getTime():NaN;
 const hdIsoDay=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(s||""));return m?new Date(+m[1],+m[2]-1,+m[3]).getTime():NaN};
+/* Người mua trên hóa đơn -> công ty mua của PO: “… Điện Nước Phúc Hà” = PH, “… Dung Quất” = DQ; không nhận ra thì không dùng để loại */
+const hdBuyerCo=n=>{const f=NCC.fold(n||"");return /dung quat/.test(f)?"DQ":/dien nuoc/.test(f)?"PH":""};
 function hdMatch(rows){
   if(!HD.inv.length||!rows.length)return new Map();
-  const sig=HD.inv.length+"|"+HD.updated+"|"+HD_TOL+"|"+JSON.stringify(HD.temps||[])+"|"+rows.map(x=>x.code+":"+x.amt+":"+hdDay(x.rd)).join(",");if(HD.memo&&HD.memo.sig===sig)return HD.memo.map;
+  const sig=HD.inv.length+"|"+HD.updated+"|"+HD_TOL+"|"+JSON.stringify(HD.temps||[])+"|"+rows.map(x=>x.code+":"+x.amt+":"+x.co+":"+hdDay(x.rd)).join(",");if(HD.memo&&HD.memo.sig===sig)return HD.memo.map;
   const sellers=[...new Set(HD.inv.map(v=>v.seller).filter(Boolean))].map(n=>({name:n})),cache=new Map(sellers.map(it=>[it,NCC.cands(it.name)])),sm=new Map();
   const sellerOf=sup=>{if(sm.has(sup))return sm.get(sup);let s=new Set();try{NCC.find(sup,sellers,cache).hits.forEach(h=>s.add(h.name))}catch(e){}sm.set(sup,s);return s};
   const used=new Set(),map=new Map(),D=864e5,tol=HD_TOL*D,inTemp=new Set();
   const units=[];
   (HD.temps||[]).forEach(t=>{const its=t.items||[];t.items.forEach(it=>inTemp.add(it.code));
     const ds=its.map(it=>hdIsoDay(it.rd)).filter(v=>!isNaN(v));
-    units.push({t,codes:its.map(it=>it.code),sup:t.sup,amt:its.reduce((a,it)=>a+(+it.amt||0),0),lo:ds.length?Math.min(...ds):NaN,hi:ds.length?Math.max(...ds):NaN,prio:0})});
-  rows.forEach(x=>{if(inTemp.has(x.code))return;units.push({t:null,codes:[x.code],sup:x.sup,amt:x.amt,lo:hdDay(x.rd),hi:hdDay(x.rd),prio:1+x.left/1e4})});
+    units.push({t,codes:its.map(it=>it.code),co:its.length?dueCoOf(its[0].code):"",sup:t.sup,amt:its.reduce((a,it)=>a+(+it.amt||0),0),lo:ds.length?Math.min(...ds):NaN,hi:ds.length?Math.max(...ds):NaN,prio:0})});
+  rows.forEach(x=>{if(inTemp.has(x.code))return;units.push({t:null,codes:[x.code],co:x.co,sup:x.sup,amt:x.amt,lo:hdDay(x.rd),hi:hdDay(x.rd),prio:1+x.left/1e4})});
   units.sort((a,b)=>a.prio-b.prio).forEach(u=>{if(!(u.amt>0))return;const S=sellerOf(u.sup);if(!S.size)return;
     const i=HD.inv.findIndex((v,k)=>{if(used.has(k)||!S.has(v.seller)||v.total==null||Math.abs(v.total-u.amt)>=1)return false;
+      const bc=hdBuyerCo(v.buyer);if(bc&&u.co&&bc!==u.co)return false; // người mua phải đúng công ty mua của PO
       if(isNaN(u.lo))return true;const d=hdIsoDay(v.date);return !isNaN(d)&&d>=u.lo-tol&&d<=u.hi+tol});
     if(i>=0)used.add(i);
     u.codes.forEach(c=>map.set(c,{inv:i>=0?HD.inv[i]:null,t:u.t}))});
