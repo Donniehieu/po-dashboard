@@ -6861,6 +6861,10 @@ let dueQ="",dueOnlyLate=false;const dueSel=new Set(),dueCol=new Set(); // dueSel
 const DUE_CO=[["PH","Cty DNPH (Điện Nước Phúc Hà)"],["DQ","Cty Phúc Hà Dung Quất"]]; // thứ tự hiển thị: DNPH trên, Dung Quất dưới
 const dueCoOf=code=>/^POKDQ/i.test(code)?"DQ":"PH"; // cùng quy tắc với nccDebtRows
 /* Gom Công ty mua -> NCC -> PO; công ty/NCC có PO gấp nhất (quá hạn nhiều nhất / còn ít ngày nhất) lên trên, trong NCC thì PO gấp lên trước. STT đánh lại từ 1 trong mỗi công ty */
+function hdCell(x){const h=x.hd,t=x.hdt;
+  const a=h?(h.mail?`<a href="${esc(h.mail)}" target="_blank" rel="noopener" title="Mở mail chứa hóa đơn (${esc(h.seller)}, ${fmtN(h.total)} đ, ngày ${hdDate(h.date)})">${esc(h.no)}</a>`:esc(h.no)):"";
+  if(!t)return a;const un=`<button class="btn sm" data-hdtun="${esc(t.id)}" title="Bỏ nhóm hóa đơn tạm ${esc(t.id)} (các PO về lẻ)" style="padding:0 5px">✕</button>`;
+  return (a||`<span class="chip" style="--c:#7c3aed" title="Hóa đơn tạm gộp ${t.items.length} PO, tổng ${fmtN(t.items.reduce((s,i)=>s+(+i.amt||0),0))} đ. Chưa có hóa đơn VAT khớp.">${esc(t.id)} · tạm</span>`)+(a?` <span class="sub">(${esc(t.id)})</span>`:"")+" "+un}
 function dueGroups(L){
   const mn=a=>Math.min(...a.map(x=>x.left)),sm=a=>a.reduce((t,x)=>t+x.amt,0),cmp=(a,b)=>mn(a)-mn(b)||sm(b)-sm(a);
   const bad=a=>a.filter(x=>x.left<0).length,tag=a=>`<span class="sub">${a.length} PO · ${fmtN(sm(a))}${bad(a)?` · <b style="color:var(--bad)">${bad(a)} quá hạn</b>`:""}</span>`;
@@ -6876,16 +6880,16 @@ function dueGroups(L){
     ncc.forEach(N=>{const nk="ncc:"+co+"|"+N.n,nC=dueCol.has(nk);
       if(!coC)html+=`<tr class="click" data-duet="${esc(nk)}"><td style="background:var(--card-2,rgba(128,128,128,.12));padding:8px">${ck(N.r,nk)}</td><td colspan="9" style="background:var(--card-2,rgba(128,128,128,.12));font-weight:700;padding:8px">${nC?"▸":"▾"} 🏭 ${esc(N.n)} ${tag(N.r)}</td></tr>`;
       N.r.sort((a,b)=>a.left-b.left||b.amt-a.amt).forEach(x=>{x.i=i++;++stt;if(coC||nC)return;
-        html+=`<tr class="click" data-due="${x.i}" title="Bấm dòng để tick / bỏ tick"><td onclick="event.stopPropagation()"><input type="checkbox" data-duec="${esc(x.code)}" ${dueSel.has(x.code)?"checked":""} title="Tick tạm để cộng tổng tiền cần thanh toán"></td><td class="num">${stt}</td><td><a href="#" data-duepo="${x.i}" title="Mở tab Công nợ NCC của NCC này">${esc(x.code)}</a></td><td class="num">${fmtN(x.amt)}</td><td onclick="event.stopPropagation()">${x.hd?(x.hd.mail?`<a href="${esc(x.hd.mail)}" target="_blank" rel="noopener" title="Mở mail chứa hóa đơn (${esc(x.hd.seller)}, ${fmtN(x.hd.total)} đ)">${esc(x.hd.no)}</a>`:esc(x.hd.no)):""}</td><td>${fmtD(x.rd)}</td><td class="num">${x.days}</td><td>${fmtD(x.due)}</td><td style="font-weight:700;color:${x.left<0?"var(--bad)":x.left<=2?"var(--warn)":"inherit"}">${x.left<0?"quá "+(-x.left)+" ngày":x.left===0?"hôm nay":"còn "+x.left+" ngày"}</td><td>${esc(x.wf||"")}</td></tr>`})});
+        html+=`<tr class="click" data-due="${x.i}" title="Bấm dòng để tick / bỏ tick"><td onclick="event.stopPropagation()"><input type="checkbox" data-duec="${esc(x.code)}" ${dueSel.has(x.code)?"checked":""} title="Tick tạm để cộng tổng tiền cần thanh toán"></td><td class="num">${stt}</td><td><a href="#" data-duepo="${x.i}" title="Mở tab Công nợ NCC của NCC này">${esc(x.code)}</a></td><td class="num">${fmtN(x.amt)}</td><td onclick="event.stopPropagation()">${hdCell(x)}</td><td>${fmtD(x.rd)}</td><td class="num">${x.days}</td><td>${fmtD(x.due)}</td><td style="font-weight:700;color:${x.left<0?"var(--bad)":x.left<=2?"var(--warn)":"inherit"}">${x.left<0?"quá "+(-x.left)+" ngày":x.left===0?"hôm nay":"còn "+x.left+" ngày"}</td><td>${esc(x.wf||"")}</td></tr>`})});
   }
   return html}
 function dueSelHtml(rows){
   const sel=rows.filter(x=>dueSel.has(x.code)),sm=a=>a.reduce((t,x)=>t+x.amt,0);
   if(!sel.length)return `☑ Tick ô bên trái từng PO (hoặc ô của NCC / công ty) để cộng tổng số tiền cần thanh toán.`;
-  return `☑ <b>Đã chọn ${sel.length} PO · Tổng cần thanh toán: ${fmtN(sm(sel))}</b>${DUE_CO.map(([c,n])=>{const a=sel.filter(x=>x.co===c);return a.length?` · ${esc(n.replace(/ \(.*/,""))}: ${a.length} PO · ${fmtN(sm(a))}`:""}).join("")} <button class="btn sm" id="dueClr">✕ Bỏ chọn</button>`}
+  return `☑ <b>Đã chọn ${sel.length} PO · Tổng cần thanh toán: ${fmtN(sm(sel))}</b>${DUE_CO.map(([c,n])=>{const a=sel.filter(x=>x.co===c);return a.length?` · ${esc(n.replace(/ \(.*/,""))}: ${a.length} PO · ${fmtN(sm(a))}`:""}).join("")} <button class="btn sm" id="dueClr">✕ Bỏ chọn</button>${sel.length>=2?` <button class="btn sm" id="dueMk" style="font-weight:700" title="Gộp các PO đã tick (cùng NCC) thành 1 hóa đơn tạm để khớp với 1 hóa đơn VAT">🔗 Gộp thành hóa đơn tạm</button>`:""}`}
 /* ===== Danh sách hóa đơn (tool tải hóa đơn NCC từ Gmail, chạy trên máy có cài tool: python main.py --watch).
    Dữ liệu qua repo dữ liệu: invoices.json (tool ghi), invoice-config.json (cấu hình, dashboard ghi), invoice-run.json (yêu cầu chạy + log). ===== */
-const HD={inv:[],review:[],updated:"",run:null,cfg:null,loaded:false,busy:false,err:"",q:"",from:"",to:"",sort:{k:"date",dir:-1},showRev:false,timer:null,memo:null};
+const HD={temps:store.get("hdTemp")||[],inv:[],review:[],updated:"",run:null,cfg:null,loaded:false,busy:false,err:"",q:"",from:"",to:"",sort:{k:"date",dir:-1},showRev:false,timer:null,memo:null};
 const hdJson=o=>o&&o.buf?JSON.parse(new TextDecoder().decode(o.buf)):null;
 const hdDefCfg=()=>{const t=new Date(),p=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());return {output_dir:"",from:iso(new Date(t.getFullYear(),t.getMonth(),1)),to:iso(t),gmail_account:"",force:false,subject_keywords:["hóa đơn"],suppliers:[],import_dir:""}};
 async function hdLoad(force){
@@ -6893,7 +6897,8 @@ async function hdLoad(force){
   try{
     if(!force){const c=await kvGet("hd:inv");if(c&&c.j&&!HD.loaded){HD.inv=c.j.invoices||[];HD.review=c.j.review||[];HD.updated=c.j.updated||"";HD.loaded=true;HD.memo=null;hdRedraw()}}
     if(ghReady()){
-      const [a,b,c]=await Promise.all([ghFetchPath(dataDir()+"invoices.json","hd:raw:inv").catch(e=>{throw e}),ghFetchPath(dataDir()+"invoice-config.json","hd:raw:cfg").catch(()=>null),ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run").catch(()=>null)]);
+      const [a,b,c,tp]=await Promise.all([ghFetchPath(dataDir()+"invoices.json","hd:raw:inv").catch(e=>{throw e}),ghFetchPath(dataDir()+"invoice-config.json","hd:raw:cfg").catch(()=>null),ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run").catch(()=>null),ghFetchPath(dataDir()+"invoice-temp.json","hd:raw:tmp").catch(()=>null)]);
+      {const t=hdJson(tp);if(Array.isArray(t)){HD.temps=t;store.set("hdTemp",t)}}
       const j=hdJson(a);if(j){HD.inv=j.invoices||[];HD.review=j.review||[];HD.updated=j.updated||"";kvSet("hd:inv",{j})}
       HD.cfg=Object.assign(hdDefCfg(),hdJson(b)||{});HD.run=hdJson(c);HD.loaded=true;HD.memo=null;
     }else{HD.cfg=HD.cfg||hdDefCfg();HD.err=HD.loaded?"":"Chưa nhập mã truy cập GitHub nên chưa tải được danh sách hóa đơn."}
@@ -6903,17 +6908,29 @@ async function hdLoad(force){
 const hdRedraw=()=>{if(state.active==="hdon")renderHdon();else if(state.active==="duett")renderDueTt()};
 const hdNum=v=>v==null||v===""?"":fmtN(v);
 const hdDate=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(s||""));return m?m[3]+"/"+m[2]+"/"+m[1]:String(s||"")};
-/* khớp PO ở “Đến hạn TT” với hóa đơn: cùng NCC (so tên theo NCC.find) và cùng số tiền (lệch <1 đ); mỗi hóa đơn chỉ gắn 1 PO */
+/* Khớp PO ở “Đến hạn TT” với hóa đơn VAT: cùng NCC (NCC.find) + cùng số tiền (lệch <1 đ) + ngày hóa đơn nằm trong [ngày nhập kho sớm nhất − dung sai, muộn nhất + dung sai] (mặc định ±15 ngày).
+   Nhiều PO có thể gộp thành 1 “hóa đơn tạm” (HDT-001…, tổng tiền = tổng các PO, lưu ở invoice-temp.json) rồi khớp cả nhóm với 1 hóa đơn VAT. Mỗi hóa đơn VAT chỉ gắn cho 1 PO / 1 nhóm. */
+let HD_TOL=Math.max(0,Math.min(365,parseInt(store.get("hdTol"))||15));
+const hdDay=v=>v instanceof Date?new Date(v.getFullYear(),v.getMonth(),v.getDate()).getTime():NaN;
+const hdIsoDay=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(s||""));return m?new Date(+m[1],+m[2]-1,+m[3]).getTime():NaN};
 function hdMatch(rows){
   if(!HD.inv.length||!rows.length)return new Map();
-  const sig=HD.inv.length+"|"+HD.updated+"|"+rows.map(x=>x.code+":"+x.amt).join(",");if(HD.memo&&HD.memo.sig===sig)return HD.memo.map;
+  const sig=HD.inv.length+"|"+HD.updated+"|"+HD_TOL+"|"+JSON.stringify(HD.temps||[])+"|"+rows.map(x=>x.code+":"+x.amt+":"+hdDay(x.rd)).join(",");if(HD.memo&&HD.memo.sig===sig)return HD.memo.map;
   const sellers=[...new Set(HD.inv.map(v=>v.seller).filter(Boolean))].map(n=>({name:n})),cache=new Map(sellers.map(it=>[it,NCC.cands(it.name)])),sm=new Map();
   const sellerOf=sup=>{if(sm.has(sup))return sm.get(sup);let s=new Set();try{NCC.find(sup,sellers,cache).hits.forEach(h=>s.add(h.name))}catch(e){}sm.set(sup,s);return s};
-  const used=new Set(),map=new Map();
-  [...rows].sort((a,b)=>a.left-b.left).forEach(x=>{if(!(x.amt>0))return;const S=sellerOf(x.sup);if(!S.size)return;
-    const i=HD.inv.findIndex((v,k)=>!used.has(k)&&S.has(v.seller)&&v.total!=null&&Math.abs(v.total-x.amt)<1);
-    if(i>=0){used.add(i);map.set(x.code,HD.inv[i])}});
+  const used=new Set(),map=new Map(),D=864e5,tol=HD_TOL*D,inTemp=new Set();
+  const units=[];
+  (HD.temps||[]).forEach(t=>{const its=t.items||[];t.items.forEach(it=>inTemp.add(it.code));
+    const ds=its.map(it=>hdIsoDay(it.rd)).filter(v=>!isNaN(v));
+    units.push({t,codes:its.map(it=>it.code),sup:t.sup,amt:its.reduce((a,it)=>a+(+it.amt||0),0),lo:ds.length?Math.min(...ds):NaN,hi:ds.length?Math.max(...ds):NaN,prio:0})});
+  rows.forEach(x=>{if(inTemp.has(x.code))return;units.push({t:null,codes:[x.code],sup:x.sup,amt:x.amt,lo:hdDay(x.rd),hi:hdDay(x.rd),prio:1+x.left/1e4})});
+  units.sort((a,b)=>a.prio-b.prio).forEach(u=>{if(!(u.amt>0))return;const S=sellerOf(u.sup);if(!S.size)return;
+    const i=HD.inv.findIndex((v,k)=>{if(used.has(k)||!S.has(v.seller)||v.total==null||Math.abs(v.total-u.amt)>=1)return false;
+      if(isNaN(u.lo))return true;const d=hdIsoDay(v.date);return !isNaN(d)&&d>=u.lo-tol&&d<=u.hi+tol});
+    if(i>=0)used.add(i);
+    u.codes.forEach(c=>map.set(c,{inv:i>=0?HD.inv[i]:null,t:u.t}))});
   HD.memo={sig,map};return map}
+async function hdTempSave(){store.set("hdTemp",HD.temps);HD.memo=null;if(ghReady())await hdSend("invoice-temp.json",HD.temps,"Dashboard: lưu hóa đơn tạm (gộp PO)")}
 function hdRunBox(){
   const r=HD.run||{},st=r.status||"",lbl={pending:"⏳ Đã gửi lệnh, đang chờ tool trên máy tính nhận…",running:"▶ Tool đang chạy…",done:"✅ Chạy xong",error:"⚠ Lỗi",cancel:"⏹ Đang dừng…"}[st]||"Chưa có lần chạy nào từ dashboard";
   const alive=r.alive||r.updated||"";
@@ -6969,7 +6986,7 @@ function renderHdon(){
 function renderDueTt(){
   const d=dueTtRows(),q=NCC.fold(dueQ).trim();
   if(!HD.tried)hdLoad();
-  {const hm=hdMatch(d.rows);d.rows.forEach(x=>{x.hd=hm.get(x.code)||null})}
+  {const hm=hdMatch(d.rows);d.rows.forEach(x=>{const o=hm.get(x.code);x.hd=o?o.inv:null;x.hdt=o?o.t:null})}
   const L=d.rows.filter(x=>(!q||NCC.fold(x.sup+" "+x.code).includes(q))&&(!dueOnlyLate||x.left<0));
   const late=d.rows.filter(x=>x.left<0),soon=d.rows.length-late.length,sum=a=>a.reduce((t,x)=>t+x.amt,0);
   const warns=[];
@@ -6978,7 +6995,7 @@ function renderDueTt(){
   if(d.noTerm.size)warns.push(`<b>${d.noTerm.size} NCC</b> có PO đã nhập kho nhưng chưa có “Số ngày công nợ” nên chưa tính hạn: <i>${esc([...d.noTerm].slice(0,8).map(([k,n])=>k+" ("+n+" PO)").join("; "))}${d.noTerm.size>8?"…":""}</i>`);
   if(d.noDate)warns.push(`${d.noDate} PO đã nhận hết hàng nhưng chưa có “Ngày nhập kho” nên chưa tính hạn.`);
   const chip=(c,t)=>`<span class="chip" style="--c:${c}">${t}</span>`;
-  setMain(`<div class="toolbar"><input type="search" id="dueq" placeholder="Tìm NCC / mã PO…" value="${esc(dueQ)}"><label class="sub" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="dueLate" ${dueOnlyLate?"checked":""}>Chỉ quá hạn</label><button class="btn sm" id="dueCloseAll" title="Thu gọn tất cả nhóm công ty và NCC">▸ Đóng các nhóm</button><button class="btn sm" id="dueOpenAll" title="Mở tất cả nhóm công ty và NCC">▾ Mở các nhóm</button><span class="sub">${L.length} PO · gom theo NCC, PO gấp nhất lên trên</span></div>
+  setMain(`<div class="toolbar"><input type="search" id="dueq" placeholder="Tìm NCC / mã PO…" value="${esc(dueQ)}"><label class="sub" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="dueLate" ${dueOnlyLate?"checked":""}>Chỉ quá hạn</label><label class="sub" style="display:inline-flex;gap:4px;align-items:center" title="Hóa đơn VAT khớp khi cùng NCC, cùng số tiền và ngày hóa đơn cách ngày nhập kho không quá số ngày này">HĐ ±<input type="number" id="hdTolN" min="0" max="365" value="${HD_TOL}" style="width:56px"> ngày</label><button class="btn sm" id="dueCloseAll" title="Thu gọn tất cả nhóm công ty và NCC">▸ Đóng các nhóm</button><button class="btn sm" id="dueOpenAll" title="Mở tất cả nhóm công ty và NCC">▾ Mở các nhóm</button><span class="sub">${L.length} PO · gom theo NCC, PO gấp nhất lên trên</span></div>
    <div class="note" style="margin:0 0 10px">Hạn thanh toán = <b>Ngày nhập kho + Số ngày công nợ</b> của NCC (cột ở tab Công nợ NCC). PO công nợ <b>chưa có phiếu PAY/BNK</b> còn <b>≤ <input type="number" id="dueWarnN" min="0" max="365" value="${DUE_WARN}" style="width:64px;font-weight:700" title="Số ngày cảnh báo trước hạn"> ngày</b> <button class="btn sm" id="dueWarnGo" title="Áp dụng số ngày mới và lọc lại danh sách">↻ Chạy lại</button> tới hạn (hoặc đã quá hạn) được liệt kê để làm thanh toán. Hôm nay: ${fmtD(TODAY)}.</div>
    <div class="note" id="dueSelBar" style="margin:0 0 10px;position:sticky;top:0;z-index:5;border-color:var(--ok)">${dueSelHtml(d.rows)}</div>
    <div class="dbt-sum" style="margin-bottom:10px">${chip("var(--bad)",`Quá hạn ${late.length} PO · ${fmtN(sum(late))}`)} ${chip("var(--warn)",`Còn ≤ ${DUE_WARN} ngày ${soon} PO · ${fmtN(sum(d.rows)-sum(late))}`)}</div>
@@ -6986,6 +7003,15 @@ function renderDueTt(){
    <div class="card scroll-x"><table class="mini duett"><thead><tr><th></th><th style="text-align:right">STT</th><th>Mã PO</th><th style="text-align:right">Giá trị</th><th>Số hóa đơn</th><th>Ngày nhập kho</th><th style="text-align:right">Số ngày CN</th><th>Hạn TT</th><th>Còn lại</th><th>Tiến độ</th></tr></thead><tbody>`+
    (L.length?dueGroups(L):`<tr><td colspan="10" class="sub" style="padding:16px">Không có PO nào đến hạn thanh toán.</td></tr>`)+`</tbody></table></div>`);
   const dwGo=()=>{const v=Math.max(0,Math.min(365,parseInt($("#dueWarnN").value)));if(isNaN(v))return;DUE_WARN=v;store.set("dueWarn",v);renderDueTt()};
+  $("#hdTolN").onchange=e=>{const v=Math.max(0,Math.min(365,parseInt(e.target.value)));if(isNaN(v))return;HD_TOL=v;store.set("hdTol",v);renderDueTt()};
+  const mk=$("#dueMk");if(mk)mk.onclick=async()=>{if(viewOnly())return toast(VIEW_MSG,true);
+    const sel=d.rows.filter(x=>dueSel.has(x.code));if(sel.length<2)return toast("Tick ít nhất 2 PO của cùng một NCC để gộp.",true);
+    if(new Set(sel.map(x=>x.sup)).size>1)return toast("Chỉ gộp được các PO của cùng một NCC.",true);
+    const inT=new Set((HD.temps||[]).flatMap(t=>t.items.map(i=>i.code))),dup=sel.filter(x=>inT.has(x.code));if(dup.length)return toast("PO đã nằm trong hóa đơn tạm khác: "+dup.map(x=>x.code).join(", ")+". Bấm ✕ để bỏ nhóm cũ trước.",true);
+    const n=Math.max(0,...(HD.temps||[]).map(t=>+String(t.id).replace(/\D/g,"")||0))+1,t={id:"HDT-"+String(n).padStart(3,"0"),sup:sel[0].sup,created:ktnhToday(),items:sel.map(x=>({code:x.code,amt:x.amt,rd:x.rd instanceof Date?x.rd.getFullYear()+"-"+String(x.rd.getMonth()+1).padStart(2,"0")+"-"+String(x.rd.getDate()).padStart(2,"0"):""}))};
+    HD.temps=(HD.temps||[]).concat([t]);dueSel.clear();try{await hdTempSave();toast(`Đã gộp ${sel.length} PO thành ${t.id} (${fmtN(t.items.reduce((a,i)=>a+i.amt,0))} đ).`)}catch(e){toast("Đã gộp trên máy này nhưng chưa lưu được lên GitHub: "+e.message,true)}renderDueTt()};
+  $("#main").querySelectorAll("[data-hdtun]").forEach(b=>b.onclick=async ev=>{ev.stopPropagation();if(viewOnly())return toast(VIEW_MSG,true);
+    HD.temps=(HD.temps||[]).filter(t=>t.id!==b.dataset.hdtun);try{await hdTempSave()}catch(e){toast("Chưa lưu được lên GitHub: "+e.message,true)}renderDueTt()});
   $("#dueWarnGo").onclick=dwGo;$("#dueWarnN").onkeydown=e=>{if(e.key==="Enter")dwGo()};
   $("#dueq").oninput=e=>{dueQ=e.target.value;const p=e.target.selectionStart;renderDueTt();const n=$("#dueq");n.focus();n.setSelectionRange(p,p)};
   const redraw=()=>{renderDueTt()};
