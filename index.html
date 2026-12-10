@@ -6132,7 +6132,7 @@ async function ghFileCommit(){
 }
 /* Cảnh báo mất dữ liệu: sau mỗi lần tải file, so số dòng / số ô có dữ liệu của từng sheet với lần tải trước (lưu trên máy). Nếu GIẢM mà gần đây có commit
    không phải của dashboard hay bot Odoo (vd. ai đó đẩy file từ máy, commit gộp ghi đè) thì hiện thanh cảnh báo đỏ để xử lý ngay (khôi phục từ lịch sử GitHub). */
-const LOSS_K="qlcv:cnt",LOSS_OK=/^(Đồng bộ Odoo|Dashboard:)/;
+const LOSS_K="qlcv:cnt",LOSS_OK=/^(Đồng bộ Odoo|Dashboard:|Khôi phục)/;
 function lossCounts(){const o={};state.sheets.forEach(sh=>{if(sh.ext)return;const ix=sh.cols.find(c=>c.type==="index");let c=0;
   sh.rows.forEach(r=>r.v.forEach((v,i)=>{if(v!=null&&v!==""&&!(ix&&i===ix.idx))c++}));o[sh.name]={r:sh.rows.length,c}});return o}
 async function lossCheck(fc){
