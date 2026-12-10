@@ -2548,6 +2548,33 @@ async function applyEdits(buf,edits,dels){
         if(cp&&res.cx!==ct)rep.set(cp,new TextEncoder().encode(res.cx));if(vp&&res.vml!==vt)rep.set(vp,new TextEncoder().encode(res.vml))}}}
   return {buf:buildZip(zi,rep),removed};
 }
+/* Xung đột phiên bản khi lưu: định vị lại các ô cần ghi trên bản GitHub MỚI NHẤT. Có cột khoá (mã PO, số PAY/BNK…) thì tìm dòng theo khoá (dòng cũ: sửa đúng dòng dù đã dịch chỗ;
+   dòng mới: khoá đã có thì ghi vào dòng đó, khoá chưa có thì nối vào cuối dữ liệu thật). Không có cột khoá thì dòng mới nối vào cuối, STT đánh tiếp. */
+function remapEdits(edits,raw){
+  const list=[];let moved=false;const bySheet=new Map();
+  for(const x of edits){if(!bySheet.has(x.path))bySheet.set(x.path,[]);bySheet.get(x.path).push(x)}
+  for(const [path,items] of bySheet){
+    const g=(raw.find(s=>s.path===path)||{}).grid||[],sh=state.sheets[items[0].si],tc=sh.title,ix=sh.cols.find(c=>c.type==="index"),ixc=ix?ix.idx:null;
+    const find=k=>{if(tc==null||k==null||String(k).trim()==="")return 0;for(let i=sh.hdrRow;i<g.length;i++){const r=g[i];if(r&&String(r[tc]??"")===String(k))return i+1}return 0};
+    let last=sh.hdrRow,maxIx=0;
+    g.forEach((r,i)=>{if(!r)return;if(i+1>sh.hdrRow&&r.some((v,c)=>v!=null&&c!==ixc))last=Math.max(last,i+1);if(ixc!=null&&typeof r[ixc]==="number")maxIx=Math.max(maxIx,r[ixc])});
+    const newG=new Map();
+    for(const x of items){if(x.isNew){if(!newG.has(x.n))newG.set(x.n,[]);newG.get(x.n).push(x)}}
+    for(const x of items){
+      if(x.isNew)continue;
+      if(x.key!=null&&tc!=null){const n2=find(x.key);if(!n2)throw new Error(`Mã “${x.key}” không còn trên GitHub (đã bị xóa hoặc đổi). Bấm “Tải lại” để lấy bản mới rồi sửa lại.`);if(n2!==x.n)moved=true;list.push({...x,n:n2})}
+      else list.push(x);
+    }
+    for(const [n,grp] of newG){
+      const kv=tc!=null?(grp.find(e=>e.col===tc)||{}).val:null,hit=find(kv);
+      let tn;
+      if(hit){tn=hit;for(const e of grp)if(e.col!==ixc)list.push({...e,n:tn});} // khoá trùng: ghi vào dòng đã có (giữ STT cũ)
+      else{tn=++last;for(const e of grp)list.push({...e,n:tn,val:e.col===ixc?++maxIx:e.val})} // nối cuối, STT đánh tiếp
+      if(tn!==n)moved=true;
+    }
+  }
+  return {list,moved};
+}
 const xml=t=>new DOMParser().parseFromString(t,"application/xml");
 const colNum=ref=>{let n=0;for(const ch of ref.replace(/[0-9]/g,""))n=n*26+ch.charCodeAt(0)-64;return n-1};
 function serialToDate(s){const d=new Date(Math.round((s-25569)*DAY));
@@ -2966,7 +2993,7 @@ async function loadFromGitHub(silent){
     const keep=state.active;
     const pc0=ghFileCommit().catch(()=>null),pf=ghFetchFile(); // hai yêu cầu chạy song song (mốc commit được gửi đi trước file) thay vì nối đuôi nhau
     const [fc0,f]=await Promise.all([pc0,pf]);
-    state.sha=f.sha;state.handle=null;state.stale=false;state.histQ=store.get(histQKey())||[];
+    state.sha=f.sha;state.handle=null;state.stale=false;state.rebase=false;state.histQ=store.get(histQKey())||[];
     await loadBuffer(f.buf,f.name,{src:"github",keepView:true});
     ods.fileSha=fc0?fc0.sha:null;
     lossCheck(fc0).catch(e=>console.warn("lossCheck:",e.message));
@@ -3631,23 +3658,16 @@ async function saveAll(auto){
   try{
     const edits=[...snapE.values()];
     const dels=[...snapD.values()].filter(d=>d.path).map(d=>{const sh=state.sheets[d.si],ix=sh&&sh.cols.find(c=>c.type==="index");return {path:d.path,n:d.n,ix:ix?ix.idx:null,hdr:sh?sh.hdrRow:1}});
-    let ar=await applyEdits(state.buf,edits,dels),bytes=ar.buf,removed=ar.removed;
+    let ar=await applyEdits(state.buf,edits,dels),bytes=ar.buf,removed=ar.removed,remapped=false;
     const msg=`Dashboard: cập nhật ${snapE.size} ô${snapD.size?`, xóa ${snapD.size} dòng`:""} (${new Date().toLocaleString("vi-VN")})`;
     if(target==="gh"){
-      try{await ghPutFile(bytes,msg)}
+      try{if(state.rebase){const e0=new Error("rebase");e0.conflict=true;throw e0}await ghPutFile(bytes,msg)}
       catch(e){
         if(!e.conflict)throw e;
-        const f=await ghFetchFile();const raw=await parseXlsx(f.buf);const chkNew=new Set();
-        for(const x of edits){
-          const sh=state.sheets[x.si];const g=(raw.find(s=>s.path===x.path)||{}).grid||[];
-          if(x.isNew){ // dòng mới: file trên GitHub vừa đổi (vd. bot Odoo) nhưng nếu vị trí dòng vẫn trống thì ghi tiếp, không bắt nhập lại
-            const nk=x.path+"|"+x.n;if(chkNew.has(nk))continue;chkNew.add(nk);
-            const ix=sh.cols.find(c=>c.type==="index"),row=g[x.n-1];
-            if(row&&row.some((v,i)=>v!=null&&!(ix&&i===ix.idx)))throw new Error(`Vị trí dòng mới ${x.n} trên GitHub vừa có dữ liệu khác (người khác thêm dòng cùng lúc). Bấm “Tải lại” rồi nhập lại dòng mới.`);
-            continue}
-          if(x.key!=null&&sh.title!=null){const cur=g[x.n-1]&&g[x.n-1][sh.title];if(String(cur??"")!==x.key)throw new Error(`Dòng ${x.n} trên GitHub đã khác (mã ${x.key}). Bấm “Tải lại” để lấy bản mới rồi sửa lại.`)}
-        }
-        state.sha=f.sha;ar=await applyEdits(f.buf,edits,dels);bytes=ar.buf;removed=ar.removed;await ghPutFile(bytes,msg);
+        const f=await ghFetchFile();const raw=await parseXlsx(f.buf);
+        const rm=remapEdits(edits,raw);
+        state.sha=f.sha;ar=await applyEdits(f.buf,rm.list,dels);bytes=ar.buf;removed=ar.removed;await ghPutFile(bytes,msg);
+        if(rm.moved){remapped=true;state.rebase=true} // số dòng trên máy đã lệch so với file: tải lại khi rảnh
       }
     }else if(target==="cloud"){
       await cloudPut(bytes);
@@ -3668,6 +3688,7 @@ async function saveAll(auto){
     for(const [k,v] of snapE)if(state.pending.get(k)===v)state.pending.delete(k);
     for(const k of snapD.keys())state.pendingDel.delete(k);
     applyRemoved(removed);
+    if(remapped&&!state.pending.size&&!state.pendingDel.size)setTimeout(()=>loadFromGitHub(true),500);
     const left=new Set([...state.pending.values()].map(e=>e.si+"|"+e.n));
     state.sheets.forEach((sh,si)=>{
       sh.baseLast=sh.lastRow;sh.blank0=sh.blank.slice();
