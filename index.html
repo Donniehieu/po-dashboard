@@ -6978,7 +6978,7 @@ async function hdLoad(force){
       {const t=hdJson(sp);if(Array.isArray(t)&&!HD.supDirty)HD.sup=t}
       {const t=hdJson(tp);if(Array.isArray(t)){HD.temps=t;store.set("hdTemp",t)}}
       const j=hdJson(a);if(j){HD.inv=j.invoices||[];HD.review=j.review||[];HD.updated=j.updated||"";kvSet("hd:inv",{j})}
-      HD.cfg=Object.assign(hdDefCfg(),hdJson(b)||{});if(HD.cfg.tol!=null){const v=Math.max(0,Math.min(365,parseInt(HD.cfg.tol)));if(!isNaN(v)){HD_TOL=v;store.set("hdTol",v)}}HD.run=hdJson(c);HD.loaded=true;HD.memo=null;
+      HD.cfg=Object.assign(hdDefCfg(),hdJson(b)||{});if(HD.cfg.tol!=null&&!(viewOnly()&&store.get("hdTolMine"))){const v=Math.max(0,Math.min(365,parseInt(HD.cfg.tol)));if(!isNaN(v)){HD_TOL=v;store.set("hdTol",v)}}HD.run=hdJson(c);HD.loaded=true;HD.memo=null;
     }else{HD.cfg=HD.cfg||hdDefCfg();HD.err=HD.loaded?"":"Chưa nhập mã truy cập GitHub nên chưa tải được danh sách hóa đơn."}
   }catch(e){HD.err="Không tải được danh sách hóa đơn: "+e.message}
   HD.busy=false;try{hdSupSync()}catch(e){}hdRedraw();if(HD.inv.length!==HD.nTab){HD.nTab=HD.inv.length;renderTabs()}
@@ -7194,6 +7194,7 @@ function renderHdon(){
     c.my_companies=Object.fromEntries($("#hdMc").value.split(String.fromCharCode(10)).map(l=>l.split("=")).filter(a=>a.length>=2&&a[0].trim()).map(a=>[a[0].trim(),a.slice(1).join("=").trim()]));return c};
   if(!ro){
     ["hdOut","hdFrom","hdTo","hdAcc","hdForce","hdKw","hdSup","hdImp","hdXl","hdMf","hdMx","hdWk","hdBr","hdSv","hdTol","hdMc","hdAuto","hdAutoT","hdAutoB","hdNote"].forEach(id=>{const e=$("#"+id);if(e)e.oninput=e.onchange=()=>{readCfg();hdCfgSave()}});
+  {const tl=$("#hdTol");if(tl&&ro){tl.disabled=false;tl.title="Chế độ xem: dung sai này chỉ áp dụng riêng trên máy bạn, không ghi vào cấu hình chung";tl.onchange=tl.oninput=()=>{const v=Math.max(0,Math.min(365,parseInt(tl.value)));if(!isNaN(v)){HD_TOL=v;store.set("hdTol",v);store.set("hdTolMine",true);HD.memo=null}}}} // người xem chỉnh dung sai riêng (lưu trên máy này)
     m.querySelectorAll("[data-pick]").forEach(e=>e.onchange=()=>{readCfg();hdCfgSave();const sm=e.closest("details").querySelector("summary");sm.textContent=HD.cfg.suppliers.length?HD.cfg.suppliers.length+" NCC đã chọn":"Tất cả NCC"});
     const sal=$("#hdSupAll");if(sal)sal.onclick=()=>{m.querySelectorAll("[data-pick]").forEach(e=>{e.checked=false});readCfg();hdCfgSave();renderHdon()};
     const st=$("#hdSupT");if(st){st.querySelectorAll("tr[data-i] input").forEach(e=>e.oninput=()=>{const r=HD.sup[+e.closest("tr").dataset.i],f=e.dataset.f,v=e.value;
@@ -7235,7 +7236,7 @@ function renderDueTt(){
    <div class="card scroll-x"><table class="mini duett"><thead><tr><th></th><th style="text-align:right">STT</th><th>Mã PO</th><th style="text-align:right">Giá trị</th><th>Số hóa đơn</th><th>Ngày nhập kho</th><th style="text-align:right">Số ngày CN</th><th>Hạn TT</th><th>Còn lại</th><th>Tiến độ</th></tr></thead><tbody>`+
    (L.length?dueGroups(L):`<tr><td colspan="10" class="sub" style="padding:16px">Không có PO nào đến hạn thanh toán.</td></tr>`)+`</tbody></table></div>`);
   const dwGo=()=>{const v=Math.max(0,Math.min(365,parseInt($("#dueWarnN").value)));if(isNaN(v))return;DUE_WARN=v;store.set("dueWarn",v);renderDueTt()};
-  $("#hdTolN").onchange=e=>{const v=Math.max(0,Math.min(365,parseInt(e.target.value)));if(isNaN(v))return;HD_TOL=v;store.set("hdTol",v);HD.cfg=HD.cfg||hdDefCfg();HD.cfg.tol=v;hdCfgSave();renderDueTt()};
+  $("#hdTolN").onchange=e=>{const v=Math.max(0,Math.min(365,parseInt(e.target.value)));if(isNaN(v))return;HD_TOL=v;store.set("hdTol",v);if(viewOnly()){store.set("hdTolMine",true)}else{HD.cfg=HD.cfg||hdDefCfg();HD.cfg.tol=v;hdCfgSave()}HD.memo=null;renderDueTt()};
   const mk=$("#dueMk");if(mk)mk.onclick=async()=>{if(viewOnly())return toast(VIEW_MSG,true);
     const sel=d.rows.filter(x=>dueSel.has(x.code));if(sel.length<2)return toast("Tick ít nhất 2 PO của cùng một NCC để gộp.",true);
     if(new Set(sel.map(x=>x.sup)).size>1)return toast("Chỉ gộp được các PO của cùng một NCC.",true);
