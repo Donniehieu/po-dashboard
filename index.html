@@ -5664,7 +5664,7 @@ const QUEUES={
     {k:"mrp",l:"🏭 Liên quan lệnh SX",h:"PO đang cấp NVL cho lệnh sản xuất đang thiếu hàng (dù gấp hay không); cần bật “Kế hoạch sản xuất” và đồng bộ Odoo",tone:"warn",t:(sh,r)=>!r.done&&!!mrpOf(r.v[sh.title])}
   ],
   pay:[
-    {k:"nosent",l:"Chưa gửi duyệt cho TP",h:"Phiếu chưa thanh toán, chưa quá hạn và chưa có dòng “Đã gửi duyệt TT cho TP” — cần In Đề nghị thanh toán (phiếu đã quá hạn tính ở “Quá hạn chưa thanh toán”)",t:(sh,r)=>!r.done&&r.st!=="overdue"&&!odooSent(sh,r)&&!ghiSent(sh,r)&&sh.payNoteIdx!=null&&!noteLines(r.v[sh.payNoteIdx]).some(l=>SENT_TP(l.replace(NOTE_STAMP,"")))},
+    {k:"nosent",l:"Chưa gửi duyệt cho TP",h:"Phiếu chưa thanh toán và chưa có dòng “Đã gửi duyệt TT cho TP” — cần In Đề nghị thanh toán (kể cả phiếu đã quá hạn; phiếu quá hạn vẫn đồng thời hiện ở “Quá hạn chưa thanh toán”)",t:(sh,r)=>!r.done&&!odooSent(sh,r)&&!ghiSent(sh,r)&&sh.payNoteIdx!=null&&!noteLines(r.v[sh.payNoteIdx]).some(l=>SENT_TP(l.replace(NOTE_STAMP,"")))},
     {k:"sent",l:"Đã gửi duyệt, chờ TP",h:"Dòng mới nhất của Theo dõi tiến độ là “Đã gửi duyệt TT cho TP”",t:(sh,r)=>!r.done&&!odooAfterTp(sh,r)&&((sh.payNoteIdx!=null&&SENT_TP(noteTop(r.v[sh.payNoteIdx])))||ghiSent(sh,r)||(sh.payOdooIdx!=null&&/chờ phê duyệt/.test(wfn(r.v[sh.payOdooIdx]))))},
     {k:"late",l:"Quá hạn chưa thanh toán",h:"Mọi phiếu chưa thanh toán đã quá hạn (kể cả phiếu đã gửi duyệt hoặc đang ở KTNH); một phiếu có thể nằm ở nhiều hàng việc",tone:"bad",t:(sh,r)=>!r.done&&r.st==="overdue"},
     {k:"ktnh",l:"Chờ KTNH thanh toán",h:"Trạng thái Odoo: Chờ thanh toán hoặc KTNH xác nhận (đã qua Trưởng phòng duyệt)",t:(sh,r)=>!r.done&&sh.payOdooIdx!=null&&/ktnh|chờ thanh toán/.test(wfn(r.v[sh.payOdooIdx]))},
