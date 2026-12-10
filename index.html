@@ -7065,19 +7065,13 @@ function hdPoll(){clearTimeout(HD.timer);const st=HD.run&&HD.run.status;if(!(st=
       if(was!==(HD.run&&HD.run.status)&&HD.run&&(HD.run.status==="done"||HD.run.status==="error"))await hdLoad(true);else{const b=$("#hdRun");if(b)b.innerHTML=hdRunBox()}}catch(e){}hdPoll()},6000)}
 /* File cài đặt 1 lần bấm (Windows): tải tool từ dashboard, giải nén vào %USERPROFILE%\HoaDonMail, ghi token GitHub + đường dẫn vào settings.json,
    cài thư viện, cho chạy nền khi bật máy và chạy luôn. Tạo ngay trên trình duyệt này (chứa mã truy cập GitHub của máy này, nên xóa file sau khi chạy). */
-/* Gói cấu hình (mã truy cập GitHub + repo + thư mục kết quả) được MÃ HÓA bằng mã PIN (PBKDF2-SHA256 600k vòng + AES-256-GCM) rồi nhúng vào file cài đặt; máy cài phải nhập đúng PIN mới mở được
-   (tool_mail/invoice_tool/bundle.py giải mã). Không nhập PIN: tool chạy độc lập, tự chọn file auth/NCC/thư mục kết quả và KHÔNG ghi vào dashboard. */
-async function hdEncBundle(obj,pin){
-  const te=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=600000;
-  const km=await crypto.subtle.importKey("raw",te.encode(pin),"PBKDF2",false,["deriveKey"]);
-  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:it,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt"]);
-  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,te.encode(JSON.stringify(obj))),b=x=>btoa(String.fromCharCode(...new Uint8Array(x)));
-  return {v:1,salt:b(salt),iter:it,iv:b(iv),ct:b(ct)}}
-function hdMakeInstaller(bundle){
+/* Hai loại file cài đặt: chế độ SỬA (đã nhập PIN) = kết nối dashboard (có mã GitHub của máy này, tool chạy nền nhận lệnh và ghi kết quả lên dashboard);
+   chế độ XEM (chưa PIN) = chạy độc lập, KHÔNG chứa mã GitHub: cài xong chọn file auth .json / file NCC / thư mục kết quả, dữ liệu chỉ ra file Excel. */
+function hdMakeInstaller(full){
   const c=ghCfg(),q=v=>"'"+String(v==null?"":v).replace(/'/g,"''")+"'",zip=new URL("tool/HoaDonMail.zip",location.href).href;
   const ps=[
 "$ErrorActionPreference='Stop'",
-"$zipUrl="+q(zip)+"; $bundle="+q(btoa(JSON.stringify(bundle)))+"; $token=''; $own=''; $repo=''; $br='main'; $ddir='data/'; $solo=$false",
+"$zipUrl="+q(zip)+"; $solo="+(full?"$false":"$true")+"; $token="+q(full?c.token:"")+"; $out="+q(full?((HD.cfg&&HD.cfg.output_dir)||""):"")+"; $own="+q(full?c.owner:"")+"; $repo="+q(full?c.repo:"")+"; $br="+q(c.branch||"main")+"; $ddir="+q(full?dataDir():"data/"),
 "$dir=Join-Path $env:USERPROFILE 'HoaDonMail'; $utf8=New-Object Text.UTF8Encoding($false)",
 "$script:stt=[ordered]@{}; $script:ov='running'; $script:cur='py'",
 "function Step($k,$s,$m){ $script:cur=$k; $script:stt[$k]=@{s=$s;m=[string]$m}; if(-not $token){ return }; for($n=0;$n -lt 3;$n++){ try{ $h=@{Authorization=('Bearer '+$token);'User-Agent'='hdmail';Accept='application/vnd.github+json'}; $u='https://api.github.com/repos/'+$own+'/'+$repo+'/contents/'+$ddir+'invoice-install.json'; $sha=$null; try{ $sha=(Invoke-RestMethod -Uri ($u+'?ref='+$br) -Headers $h).sha }catch{}; $o=@{machine=$env:COMPUTERNAME;updated=(Get-Date).ToString('yyyy-MM-dd HH:mm:ss');overall=$script:ov;steps=$script:stt}; $b=@{message=('Cai dat tool: '+$k+' '+$s);content=[Convert]::ToBase64String($utf8.GetBytes(($o | ConvertTo-Json -Depth 6 -Compress)));branch=$br}; if($sha){ $b.sha=$sha }; Invoke-RestMethod -Method Put -Uri $u -Headers $h -Body ($b | ConvertTo-Json) -ContentType 'application/json' | Out-Null; break }catch{ Start-Sleep -Seconds 1 } } }",
@@ -7101,12 +7095,16 @@ function hdMakeInstaller(bundle){
 "Step 'cfg' 'running' ''",
 "New-Item -ItemType Directory -Force -Path ($dir+'\\secrets') | Out-Null",
 "$sp=$dir+'\\config\\settings.json'; if(-not (Test-Path $sp)){ Copy-Item ($dir+'\\config\\settings.example.json') $sp }",
-"$bp=$dir+'\\secrets\\bundle.enc'; [IO.File]::WriteAllText($bp,[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($bundle)),$utf8)",
-"Write-Host ''; Write-Host 'Nhap ma PIN de ket noi dashboard cua chu (Enter trong = chay doc lap, KHONG ghi vao dashboard).'",
-"Push-Location $dir; & python main.py --unlock secrets\\bundle.enc; $uc=$LASTEXITCODE; Pop-Location",
-"$solo=($uc -ne 0)",
-"if(-not $solo){ $j=Get-Content -Raw -Encoding UTF8 $sp | ConvertFrom-Json; $token=(Get-Content -Raw -Encoding UTF8 $j.dashboard.token_path).Trim(); $own=$j.dashboard.owner; $repo=$j.dashboard.repo; $br=$j.dashboard.branch; $ddir=$j.dashboard.dir; if(-not $j.output_dir){ $j.output_dir=$env:USERPROFILE+'\\HoaDonNCC'; [IO.File]::WriteAllText($sp,($j | ConvertTo-Json -Depth 10),$utf8) }; Write-Host 'Da ket noi dashboard.' -ForegroundColor Green }",
-"else{ Remove-Item -Force $bp -ErrorAction SilentlyContinue; Write-Host 'Chay doc lap: hay chon file auth .json, file danh sach NCC va thu muc ket qua (cua so chon file se hien)...'; Push-Location $dir; & python main.py --setup --pick; Pop-Location }",
+"if(-not $solo){",
+"$tp=$dir+'\\secrets\\github_token.txt'; [IO.File]::WriteAllText($tp,$token,$utf8)",
+"$j=Get-Content -Raw -Encoding UTF8 $sp | ConvertFrom-Json",
+"if(-not $j.dashboard){ $j | Add-Member -NotePropertyName dashboard -NotePropertyValue ([pscustomobject]@{owner='';repo='';branch='main';dir='data/';token_path=''}) }",
+"$j.dashboard.owner=$own; $j.dashboard.repo=$repo; $j.dashboard.branch=$br; $j.dashboard.dir=$ddir; $j.dashboard.token_path=$tp",
+"if($out){ $j.output_dir=$out } elseif(-not $j.output_dir){ $j.output_dir=$env:USERPROFILE+'\\HoaDonNCC' }",
+"[IO.File]::WriteAllText($sp,($j | ConvertTo-Json -Depth 10),$utf8)",
+"}else{",
+"Write-Host ''; Write-Host 'Chay doc lap: hay chon file auth .json, file danh sach NCC va thu muc ket qua (cua so chon file se hien)...'; Push-Location $dir; & python main.py --setup --pick; Pop-Location",
+"}",
 "Step 'cfg' 'done' ''",
 "Step 'login' 'running' ('Cho chon tai khoan Google tren may '+$env:COMPUTERNAME)",
 "Write-Host 'Dang nhap Gmail: cua so Google se mo, hay chon tai khoan nhan hoa don...'; Push-Location $dir; & python main.py --login; $lc=$LASTEXITCODE; Pop-Location",
@@ -7119,21 +7117,15 @@ function hdMakeInstaller(bundle){
   ];
   const bat=["@echo off","chcp 65001 >nul","title Cai dat tool hoa don NCC",
     "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$t=[IO.File]::ReadAllText('%~f0',[Text.Encoding]::UTF8); iex $t.Substring($t.IndexOf('#'+'PS#')+4)\"",
-    "echo.","echo Co the xoa file cai dat nay.","pause","exit /b","#PS#"].concat(ps);
+    "echo.",(full?"echo Co the xoa file cai dat nay (co chua ma truy cap GitHub).":"echo Xong. Co the xoa file cai dat nay."),"pause","exit /b","#PS#"].concat(ps);
   return bat.join(String.fromCharCode(13,10))+String.fromCharCode(13,10)}
-async function hdDownloadInstaller(){
-  if(viewOnly())return toast(VIEW_MSG,true);
-  const c=ghCfg();if(!c.token)return toast("Máy này chưa nhập mã truy cập GitHub (nút ⚙ GitHub) nên chưa tạo được file cài đặt.",true);
-  const pin=(prompt("Nhập mã PIN để khóa file cài đặt. Máy cài phải nhập đúng PIN này mới kết nối được dashboard (không nhập = chạy độc lập). PIN nên dài từ 8 ký tự vì file có thể bị thử đoán PIN ngoại tuyến.")||"").trim();
-  if(!pin)return toast("Chưa nhập PIN, chưa tạo file cài đặt.",true);
-  let pl;try{pl=await pinLoad()}catch(e){return toast(e.message,true)}
-  if(!pl||await pinHash(pl.salt,pin)!==pl.h)return toast("Mã PIN không đúng với mã PIN của dashboard.",true);
-  if(pin.length<6)return toast("PIN quá ngắn để khóa file cài đặt (cần từ 6 ký tự, nên 8+). Hãy đổi PIN dài hơn ở panel “Đồng bộ Odoo thủ công → Đổi mã PIN”.",true);
-  const bundle=await hdEncBundle({token:c.token,owner:c.owner,repo:c.repo,branch:c.branch||"main",dir:dataDir(),out:(HD.cfg&&HD.cfg.output_dir)||""},pin);
-  const bl=new Blob([hdMakeInstaller(bundle)],{type:"application/octet-stream"}),a=document.createElement("a");
+function hdDownloadInstaller(){
+  const full=!viewOnly();
+  if(full&&!ghCfg().token)return toast("Máy này chưa nhập mã truy cập GitHub (nút ⚙ GitHub) nên chưa tạo được file cài đặt.",true);
+  const bl=new Blob([hdMakeInstaller(full)],{type:"application/octet-stream"}),a=document.createElement("a");
   a.href=URL.createObjectURL(bl);a.download="Cai_dat_tool_hoa_don.bat";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  HD.inst={overall:"waiting",steps:{},updated:new Date().toISOString().slice(0,19).replace("T"," ")};hdSend("invoice-install.json",HD.inst,"Dashboard: chờ cài đặt tool").catch(()=>{});setTimeout(()=>{if(state.active==="hdon"){renderHdon()}},50);
-  toast("Đã tải Cai_dat_tool_hoa_don.bat (đã khóa bằng PIN). Bấm đúp để cài; máy cài nhập PIN để kết nối dashboard, bỏ trống = chạy độc lập.")}
+  if(full){HD.inst={overall:"waiting",steps:{},updated:new Date().toISOString().slice(0,19).replace("T"," ")};hdSend("invoice-install.json",HD.inst,"Dashboard: chờ cài đặt tool").catch(()=>{});setTimeout(()=>{if(state.active==="hdon"){renderHdon()}},50)}
+  toast(full?"Đã tải Cai_dat_tool_hoa_don.bat (kết nối dashboard). Bấm đúp để cài trên máy cần chạy tool.":"Đã tải Cai_dat_tool_hoa_don.bat (chạy độc lập, không ghi vào dashboard). Bấm đúp để cài, chọn file auth, file NCC và thư mục kết quả.")}
 function renderHdon(){
   if(!HD.tried)hdLoad();
   else{if(HD.cfg&&!HD.sup)try{hdSupSync()}catch(e){}const ae=document.activeElement;if(!HD.busy&&!HD.dirty&&Date.now()-(HD.lastLoad||0)>45000&&!(ae&&ae.closest&&ae.closest("#main")&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))hdLoad(true)} // vào tab: lấy lại cấu hình/dữ liệu mới nhất từ GitHub
@@ -7146,7 +7138,7 @@ function renderHdon(){
   setMain(`<details class="card" style="margin:0 0 12px" id="hdGuide" ${store.get("hdGuideOpen")===true?"open":""}><summary><b>📖 Hướng dẫn sử dụng</b> <span class="sub">(bấm để mở / thu gọn)</span></summary>
     <div class="sub" style="line-height:1.6;margin-top:6px">
       <b>🚀 Bắt đầu nhanh (làm 1 lần):</b><br>
-      <b>1.</b> Bấm <b>⚡ Cài tool 1 lần bấm</b> → trên máy Windows sẽ chạy tool (máy bạn cũng được), mở file <code>Cai_dat_tool_hoa_don.bat</code> vừa tải (bấm đúp). Máy này cần đã nhập mã truy cập GitHub (nút ⚙ GitHub).<br>
+      <b>1.</b> Bấm <b>⚡ Cài tool 1 lần bấm</b> → trên máy Windows sẽ chạy tool (máy bạn cũng được), mở file <code>Cai_dat_tool_hoa_don.bat</code> vừa tải (bấm đúp). Máy này cần đã nhập mã truy cập GitHub (nút ⚙ GitHub). <i>Người chưa nhập PIN (chế độ xem) cũng bấm được: file cài đặt chạy độc lập, không có mã GitHub, tự hiện hộp thoại chọn file auth .json, file NCC, thư mục kết quả; dữ liệu chỉ ra file Excel, không ghi vào dashboard.</i><br>
       <b>2.</b> Khi cửa sổ Google hiện ra, chọn tài khoản Gmail nhận hóa đơn. Xong! Tool tự chạy nền và tự chạy mỗi khi bật máy (nên xóa file .bat vì có chứa mã truy cập GitHub).<br>
       <b>3.</b> Bấm <b>▶ Bắt đầu</b> (chọn khoảng ngày) hoặc tick <b>⏰ Tự động chạy theo lịch</b> để khỏi phải bấm nữa. Kết quả hiện ở bảng bên dưới và ở cột <i>Số hóa đơn</i> của tab Đến hạn TT.<br>
       <br><b>Khi cần (không bắt buộc):</b><br>
