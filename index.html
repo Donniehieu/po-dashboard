@@ -7067,11 +7067,11 @@ function hdPoll(){clearTimeout(HD.timer);const st=HD.run&&HD.run.status;if(!(st=
    cài thư viện, cho chạy nền khi bật máy và chạy luôn. Tạo ngay trên trình duyệt này (chứa mã truy cập GitHub của máy này, nên xóa file sau khi chạy). */
 /* Hai loại file cài đặt: chế độ SỬA (đã nhập PIN) = kết nối dashboard (có mã GitHub của máy này, tool chạy nền nhận lệnh và ghi kết quả lên dashboard);
    chế độ XEM (chưa PIN) = chạy độc lập, KHÔNG chứa mã GitHub: cài xong chọn file auth .json / file NCC / thư mục kết quả, dữ liệu chỉ ra file Excel. */
-function hdMakeInstaller(full){
+function hdMakeInstaller(full,cred){
   const c=ghCfg(),q=v=>"'"+String(v==null?"":v).replace(/'/g,"''")+"'",zip=new URL("tool/HoaDonMail.zip",location.href).href;
   const ps=[
 "$ErrorActionPreference='Stop'",
-"$zipUrl="+q(zip)+"; $solo="+(full?"$false":"$true")+"; $token="+q(full?c.token:"")+"; $out="+q(full?((HD.cfg&&HD.cfg.output_dir)||""):"")+"; $own="+q(full?c.owner:"")+"; $repo="+q(full?c.repo:"")+"; $br="+q(c.branch||"main")+"; $ddir="+q(full?dataDir():"data/"),
+"$zipUrl="+q(zip)+"; $solo="+(full?"$false":"$true")+"; $cred="+q(!full&&cred?btoa(unescape(encodeURIComponent(cred))):"")+"; $token="+q(full?c.token:"")+"; $out="+q(full?((HD.cfg&&HD.cfg.output_dir)||""):"")+"; $own="+q(full?c.owner:"")+"; $repo="+q(full?c.repo:"")+"; $br="+q(c.branch||"main")+"; $ddir="+q(full?dataDir():"data/"),
 "$dir=Join-Path $env:USERPROFILE 'HoaDonMail'; $utf8=New-Object Text.UTF8Encoding($false)",
 "$script:stt=[ordered]@{}; $script:ov='running'; $script:cur='py'",
 "function Step($k,$s,$m){ $script:cur=$k; $script:stt[$k]=@{s=$s;m=[string]$m}; if(-not $token){ return }; for($n=0;$n -lt 3;$n++){ try{ $h=@{Authorization=('Bearer '+$token);'User-Agent'='hdmail';Accept='application/vnd.github+json'}; $u='https://api.github.com/repos/'+$own+'/'+$repo+'/contents/'+$ddir+'invoice-install.json'; $sha=$null; try{ $sha=(Invoke-RestMethod -Uri ($u+'?ref='+$br) -Headers $h).sha }catch{}; $o=@{machine=$env:COMPUTERNAME;updated=(Get-Date).ToString('yyyy-MM-dd HH:mm:ss');overall=$script:ov;steps=$script:stt}; $b=@{message=('Cai dat tool: '+$k+' '+$s);content=[Convert]::ToBase64String($utf8.GetBytes(($o | ConvertTo-Json -Depth 6 -Compress)));branch=$br}; if($sha){ $b.sha=$sha }; Invoke-RestMethod -Method Put -Uri $u -Headers $h -Body ($b | ConvertTo-Json) -ContentType 'application/json' | Out-Null; break }catch{ Start-Sleep -Seconds 1 } } }",
@@ -7105,7 +7105,8 @@ function hdMakeInstaller(full){
 "if($out){ $j.output_dir=$out } elseif(-not $j.output_dir){ $j.output_dir=$env:USERPROFILE+'\\HoaDonNCC' }",
 "[IO.File]::WriteAllText($sp,($j | ConvertTo-Json -Depth 10),$utf8)",
 "}else{",
-"Write-Host ''; Write-Host 'Chay doc lap: hay chon file auth .json, file danh sach NCC va thu muc ket qua (cua so chon file se hien)...'; Push-Location $dir; & python main.py --setup --pick; Pop-Location",
+"if($cred){ [IO.File]::WriteAllText($dir+'\\secrets\\credentials.json',[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($cred)),$utf8) }",
+"Write-Host ''; Write-Host 'Chay doc lap: cua so chon file se hien. File auth .json: BO TRONG (Huy) neu dung file auth chung cua chu; sau do chon file danh sach NCC va thu muc ket qua...'; Push-Location $dir; & python main.py --setup --pick; Pop-Location",
 "}",
 "Step 'cfg' 'done' ''",
 "Step 'login' 'running' ('Cho chon tai khoan Google tren may '+$env:COMPUTERNAME)",
@@ -7121,10 +7122,14 @@ function hdMakeInstaller(full){
     "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$t=[IO.File]::ReadAllText('%~f0',[Text.Encoding]::UTF8); iex $t.Substring($t.IndexOf('#'+'PS#')+4)\"",
     "echo.",(full?"echo Co the xoa file cai dat nay (co chua ma truy cap GitHub).":"echo Xong. Co the xoa file cai dat nay."),"pause","exit /b","#PS#"].concat(ps);
   return bat.join(String.fromCharCode(13,10))+String.fromCharCode(13,10)}
-function hdDownloadInstaller(){
+async function hdSharedCred(){ // file auth chung (OAuth client) của chủ, đọc bằng mã truy cập có sẵn trên máy này; không có thì thôi (người dùng tự chọn file)
+  try{const c=ghCfg();if(!c.token)return "";
+    const r=await fetch(ghUrl(c,"contents/"+(dataDir()+"tool-secrets/credentials.json").split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(c.branch||"main")),{headers:{...ghHead(c),Accept:"application/vnd.github.raw+json"},cache:"no-store"});
+    if(!r.ok)return "";const t=await r.text(),j=JSON.parse(t);return j&&(j.installed||j.web)?t:""}catch(e){return ""}}
+async function hdDownloadInstaller(){
   const full=!viewOnly();
   if(full&&!ghCfg().token)return toast("Máy này chưa nhập mã truy cập GitHub (nút ⚙ GitHub) nên chưa tạo được file cài đặt.",true);
-  const bl=new Blob([hdMakeInstaller(full)],{type:"application/octet-stream"}),a=document.createElement("a");
+  const bl=new Blob([hdMakeInstaller(full,full?"":await hdSharedCred())],{type:"application/octet-stream"}),a=document.createElement("a");
   a.href=URL.createObjectURL(bl);a.download="Cai_dat_tool_hoa_don.bat";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   if(full){HD.inst={overall:"waiting",steps:{},updated:new Date().toISOString().slice(0,19).replace("T"," ")};hdSend("invoice-install.json",HD.inst,"Dashboard: chờ cài đặt tool").catch(()=>{});setTimeout(()=>{if(state.active==="hdon"){renderHdon()}},50)}
   toast(full?"Đã tải Cai_dat_tool_hoa_don.bat (kết nối dashboard). Bấm đúp để cài trên máy cần chạy tool.":"Đã tải Cai_dat_tool_hoa_don.bat (chạy độc lập, không ghi vào dashboard). Bấm đúp để cài, chọn file auth, file NCC và thư mục kết quả.")}
