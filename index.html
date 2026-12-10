@@ -1718,6 +1718,7 @@ table.suptb th:nth-child(8), table.suptb td:nth-child(8) { text-align: right !im
 /* ==========================================================================
    Banners, Savebars, Toasts & Dialogs
    ========================================================================== */
+.banner[hidden] { display: none; }
 .banner {
   display: flex;
   gap: 12px;
@@ -6145,15 +6146,15 @@ async function lossCheck(fc){
   const cc=ghCfg(),r=await fetch(ghUrl(cc,`commits?path=${encodeURIComponent(cc.path)}&sha=${encodeURIComponent(cc.branch||"main")}&per_page=15`),{headers:ghHead(cc),cache:"no-store"});
   if(!r.ok)return;
   const bad=(await r.json()).filter(x=>!LOSS_OK.test((x.commit&&x.commit.message)||"")&&new Date((x.commit&&x.commit.committer&&x.commit.committer.date)||0).getTime()>=(prev.at||0)-36e5);
-  if(!bad.length)return; // giảm do bot Odoo xóa dòng đã hủy hoặc do chính dashboard: hợp lệ
+  if(!bad.length||store.get("qlcv:lossAck")===bad[0].sha)return; // đã bấm “Đã hiểu” cho commit này; giảm do bot Odoo xóa dòng đã hủy hoặc do chính dashboard: hợp lệ
   const x=bad[0],who=(x.commit.author&&x.commit.author.name)||(x.author&&x.author.login)||"?",msg=String(x.commit.message||"").split(String.fromCharCode(10))[0].slice(0,80),
     when=new Date(x.commit.committer.date).toLocaleString("vi-VN");
   let b=document.getElementById("lossBar");
   if(!b){b=document.createElement("div");b.id="lossBar";b.className="banner";b.style.cssText="background:#fee2e2;border:1px solid #fca5a5;color:#7f1d1d;cursor:default";
     const ref=document.getElementById("odooBar");if(ref&&ref.parentNode)ref.parentNode.insertBefore(b,ref.nextSibling);else document.body.prepend(b)}
-  b.hidden=false;
+  b.hidden=false;b.style.display="";
   b.innerHTML=`<span>⚠ <b>File Excel dữ liệu có thể vừa bị mất dữ liệu.</b> ${esc(who)} vừa ghi file bằng commit “${esc(msg)}” (${esc(when)}) ngoài dashboard/bot Odoo, sau đó số liệu giảm: ${drop.map(esc).join("; ")}. Hãy báo người quản trị để khôi phục từ lịch sử GitHub (đừng sửa thêm ở các tab này).</span><span class="grow"></span><a href="${esc(x.html_url||"#")}" target="_blank" rel="noopener">Xem commit</a> <button class="btn sm" id="lossOk">Đã hiểu</button>`;
-  document.getElementById("lossOk").onclick=()=>{b.hidden=true};
+  document.getElementById("lossOk").onclick=()=>{b.hidden=true;b.style.display="none";store.set("qlcv:lossAck",x.sha)};
 }
 function setOdooChip(run){
   const el=$("#odooState");
