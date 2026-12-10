@@ -2575,6 +2575,17 @@ function remapEdits(edits,raw){
   }
   return {list,moved};
 }
+function remapDels(dels,raw){ // xóa dòng khi xung đột: định vị lại theo khoá; khoá không còn = dòng đã bị xóa rồi, bỏ qua
+  const out=[];let moved=false;
+  for(const d of dels){
+    const sh=state.sheets.find(x=>x.path===d.path);
+    if(!sh||sh.title==null||d.key==null||String(d.key).trim()===""){out.push(d);continue}
+    const g=(raw.find(s=>s.path===d.path)||{}).grid||[];let n2=0;
+    for(let i=sh.hdrRow;i<g.length;i++){const r=g[i];if(r&&String(r[sh.title]??"")===String(d.key)){n2=i+1;break}}
+    if(!n2)continue;if(n2!==d.n)moved=true;out.push({...d,n:n2});
+  }
+  return {list:out,moved};
+}
 const xml=t=>new DOMParser().parseFromString(t,"application/xml");
 const colNum=ref=>{let n=0;for(const ch of ref.replace(/[0-9]/g,""))n=n*26+ch.charCodeAt(0)-64;return n-1};
 function serialToDate(s){const d=new Date(Math.round((s-25569)*DAY));
@@ -3657,7 +3668,7 @@ async function saveAll(auto){
   const snapE=new Map(state.pending),snapD=new Map(state.pendingDel);
   try{
     const edits=[...snapE.values()];
-    const dels=[...snapD.values()].filter(d=>d.path).map(d=>{const sh=state.sheets[d.si],ix=sh&&sh.cols.find(c=>c.type==="index");return {path:d.path,n:d.n,ix:ix?ix.idx:null,hdr:sh?sh.hdrRow:1}});
+    const dels=[...snapD.values()].filter(d=>d.path).map(d=>{const sh=state.sheets[d.si],ix=sh&&sh.cols.find(c=>c.type==="index");return {path:d.path,n:d.n,key:d.key,ix:ix?ix.idx:null,hdr:sh?sh.hdrRow:1}});
     let ar=await applyEdits(state.buf,edits,dels),bytes=ar.buf,removed=ar.removed,remapped=false;
     const msg=`Dashboard: cập nhật ${snapE.size} ô${snapD.size?`, xóa ${snapD.size} dòng`:""} (${new Date().toLocaleString("vi-VN")})`;
     if(target==="gh"){
@@ -3666,8 +3677,9 @@ async function saveAll(auto){
         if(!e.conflict)throw e;
         const f=await ghFetchFile();const raw=await parseXlsx(f.buf);
         const rm=remapEdits(edits,raw);
-        state.sha=f.sha;ar=await applyEdits(f.buf,rm.list,dels);bytes=ar.buf;removed=ar.removed;await ghPutFile(bytes,msg);
-        if(rm.moved){remapped=true;state.rebase=true} // số dòng trên máy đã lệch so với file: tải lại khi rảnh
+        const rd=remapDels(dels,raw);
+        state.sha=f.sha;ar=await applyEdits(f.buf,rm.list,rd.list);bytes=ar.buf;removed=ar.removed;await ghPutFile(bytes,msg);
+        if(rm.moved||rd.moved||rd.list.length!==dels.length){remapped=true;state.rebase=true} // số dòng trên máy đã lệch so với file: tải lại khi rảnh
       }
     }else if(target==="cloud"){
       await cloudPut(bytes);
