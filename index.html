@@ -6004,7 +6004,7 @@ function renderTable(sh,fr){
   const selSet=u.sel||(u.sel=new Set());
   const sugN=sh.wf?sh.rows.filter(r=>sugDone(sh,r)).length:0;
   const sugRows=sh.wf?sh.rows.filter(r=>sugDone(sh,r)):[];
-  const sugBar=sugN?`<div class="bulk" style="border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--card));flex-wrap:wrap">💡 <b>${sugN} PO thanh toán trước</b> Odoo báo đã nhận hết hàng và đã thanh toán đủ (hoặc đã có hóa đơn), chưa đặt Hoàn thành. Trỏ vào mã PO để xem lý do; bấm để mở xem lại trước khi duyệt:
+  const sugBar=sugN?`<div class="bulk" style="border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--card));flex-wrap:wrap">💡 <b>${sugN} PO thanh toán trước</b> Odoo báo đã nhận hết hàng và thanh toán/hóa đơn đầy đủ, PO đã qua bước lập hóa đơn (đang Chờ KT xác nhận công nợ), chưa đặt Hoàn thành. Trỏ vào mã PO để xem lý do; bấm để mở xem lại trước khi duyệt:
     <span style="display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%">${sugRows.map(r=>`<a class="chip ol" href="#" data-code="${esc(r.v[sh.title])}" style="--c:var(--ok)" title="${esc(sugWhy(sh,r))}. Bấm để mở PO trên Odoo kiểm tra trước khi duyệt hoàn thành">${esc(r.v[sh.title])}</a>`).join("")}</span>
     <span class="grow"></span><button class="btn sm" data-sugall>Duyệt hoàn thành tất cả (${sugN})</button></div>`:"";
   let h=hint+sugBar+bulkBar(sh)+`<h2 class="sec">Chi tiết (${fmtN(rows.length)} dòng) <small class="sub" style="font-weight:500">· ${matchMedia("(pointer:coarse)").matches?"chạm":"bấm đúp"} vào ô để sửa · bấm ▾ ở tiêu đề để lọc · kéo mép phải tiêu đề để chỉnh độ rộng cột</small></h2>
@@ -6340,10 +6340,8 @@ const stuckDays=(sh,r)=>sh.chgIdx!=null&&r.v[sh.chgIdx] instanceof Date?Math.rou
 function sugWhy(sh,r){ // lý do gợi ý, dùng để ghi đúng chữ (đã thanh toán đủ khác với đã xuất hóa đơn)
   const rc=String(r.v[sh.rcIdx]??"").trim(),iv=String(r.v[sh.ivIdx]??"").trim(),pay=wfn(iv)==="đã thanh toán"&&isPre(sh,r);
   return `Phiếu nhập kho: “${rc}” · Trạng thái hóa đơn trên Odoo: “${iv}”${pay?" (đơn thanh toán trước: Odoo coi là đã thanh toán đủ qua phiếu PAY/BNK, KHÔNG có nghĩa NCC đã xuất hóa đơn)":""}`}
-function sugDone(sh,r){ // Odoo báo đã nhận hết VÀ đã xuất hóa đơn (hoặc đơn trả trước đã thanh toán đủ) -> gợi ý Hoàn thành
+function sugDone(sh,r){ // chỉ gợi ý Hoàn thành khi ĐỦ hóa đơn: PO đã qua bước “Cần lập hóa đơn” (đang Chờ KT xác nhận công nợ) và Odoo báo đã nhận hết hàng + hóa đơn/thanh toán đủ. Đơn thanh toán trước mới nhận hết hàng và đã trả tiền nhưng NCC chưa xuất hóa đơn (còn Cần lập hóa đơn) thì KHÔNG gợi ý.
   if(r.done||sh.rcIdx==null||sh.ivIdx==null)return false;
-  const rc0=wfn(r.v[sh.rcIdx]),iv0=wfn(r.v[sh.ivIdx]);
-  if(isPre(sh,r)&&iv0==="đã thanh toán"&&/^(đã nhận|nhận hết|nhận đủ|nhận toàn bộ)/.test(rc0)&&!/(một phần|chưa)/.test(rc0))return true; // đơn THANH TOÁN TRƯỚC đã nhận hết hàng và đã thanh toán đủ (bill hoặc phiếu PAY/BNK trên Odoo) mà còn ở bước trước Hoàn thành -> gợi ý Hoàn thành
   if(r.wf!=="Chờ KT xác nhận công nợ")return false; // không bỏ qua bước KT xác nhận: chỉ gợi ý khi PO đã tới bước này, người dùng xác nhận Hoàn thành
   if(sh.payIdx==null||!isPay(r.v[sh.payIdx]))return false; // đơn công nợ: đã nhận hết + xuất hóa đơn thì sang “Chờ làm TT”, chỉ Hoàn thành khi có BNK
   const rc=wfn(r.v[sh.rcIdx]),iv=wfn(r.v[sh.ivIdx]);
