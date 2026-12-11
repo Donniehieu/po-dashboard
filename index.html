@@ -7110,7 +7110,7 @@ function hdMakeInstaller(full,cred){
 "}",
 "Step 'cfg' 'done' ''",
 "Step 'login' 'running' ('Cho chon tai khoan Google tren may '+$env:COMPUTERNAME)",
-"Write-Host 'Dang nhap Gmail: cua so Google se mo, hay chon tai khoan nhan hoa don...'; Push-Location $dir; & python main.py --login; $lc=$LASTEXITCODE; Pop-Location",
+"Write-Host 'Dang nhap Gmail: cua so Google se mo, hay chon tai khoan nhan hoa don...'; Push-Location $dir; if($solo){ & python main.py --login --switch } else { & python main.py --login }; $lc=$LASTEXITCODE; Pop-Location",
 "if($lc -ne 0){ throw 'Dang nhap Google chua hoan tat hoac bi chan (tai khoan can nam trong Test users cua ung dung).' }",
 "Step 'login' 'done' ''",
 "Step 'start' 'running' ''",
