@@ -7567,7 +7567,7 @@ function ctApplyNotes(){
   return n;
 }
 /* PO của NCC TRẢ SAU đang “Chờ gửi UNC”: mọi phiếu thanh toán (chưa hủy) gắn với PO đều đã có dòng trong bảng Chuyển tiền (cột Mã PAY, so theo phần số
-   sau khi bỏ chữ PAY và số 0 đầu; lấy từ cột Số PAY và Số chứng từ hiện tại của phiếu) -> PO chuyển “Hoàn thành”, cột Ghi chú PO ghi “Đã thanh toán”.
+   sau khi bỏ chữ PAY và số 0 đầu; lấy từ cột Số PAY và Số chứng từ hiện tại của phiếu) -> PO chuyển “Hoàn thành”, cột Ghi chú của các phiếu thanh toán đó ghi “Đã thanh toán” (công nợ tính theo cột này).
    Chỉ chạy khi có quyền sửa; PO trả trước và PO ở bước khác không bị đụng tới. */
 let ctDoneBusy=false,ctDoneDeclined=false;
 function ctAutoDone(){
@@ -7580,17 +7580,19 @@ function ctAutoDone(){
       const pays=po360Pays(sh,r).filter(x=>!(x.ps.payStIdx!=null&&/hủy|cancel/i.test(String(x.p.v[x.ps.payStIdx]??""))));
       if(!pays.length)continue;
       const hit=pays.map(x=>{const ns=[...payNums(x.p.v[x.ps.title]),...(x.ps.payCurIdx!=null?payNums(x.p.v[x.ps.payCurIdx]):[])];return ns.some(n=>m.has(n))});
-      if(hit.every(Boolean))todo.push({si,sh,r,pays:pays.map(x=>String(x.p.v[x.ps.title]??"").trim()).filter(Boolean)})}});
+      if(hit.every(Boolean))todo.push({si,sh,r,slips:pays,pays:pays.map(x=>String(x.p.v[x.ps.title]??"").trim()).filter(Boolean)})}});
   if(!todo.length)return 0;
   if(todo.length>10&&!confirm(`Bảng Chuyển tiền cho thấy ${todo.length} PO trả sau đang “Chờ gửi UNC” đã được chuyển tiền.\nChuyển tất cả sang “Hoàn thành” và ghi “Đã thanh toán” vào Ghi chú PO?`)){ctDoneDeclined=true;return 0}
   ctDoneBusy=true;const moved=[];
   try{for(const t of todo){
     if(!setWf(t.si,t.r,"Hoàn thành","Tự động (đã có UNC chuyển tiền)"))continue;
     state.via="Tự động (đã có UNC chuyển tiền)";
-    try{if(t.sh.pnIdx!=null)setCell(t.si,t.r,t.sh.pnIdx,"Đã thanh toán")}finally{state.via="dashboard"}
+    try{for(const x of t.slips){ // ghi “Đã thanh toán” vào cột Ghi chú của phiếu thanh toán (công nợ tính theo cột này), không ghi trùng
+      if(x.ps.ghiIdx==null)continue;const old=String(x.p.v[x.ps.ghiIdx]??"");if(/đã thanh toán/i.test(old))continue;
+      setCell(x.psi,x.p,x.ps.ghiIdx,old?old+" • Đã thanh toán":"Đã thanh toán")}}finally{state.via="dashboard"}
     moved.push(`${String(t.r.v[t.sh.title]??"").trim()} (${t.pays.join(", ")})`)}}
   finally{ctDoneBusy=false;state.via="dashboard"}
-  if(moved.length){state.sheets.forEach(sh=>{if(sh.wf)setStatus(sh)});renderTabs();render();updateChrome();toast(`Đã chuyển ${moved.length} PO trả sau từ “Chờ gửi UNC” → “Hoàn thành” (đã có UNC chuyển tiền): ${moved.slice(0,6).join("; ")}${moved.length>6?"…":""}`)}
+  if(moved.length){state.sheets.forEach(sh=>{if(sh.wf||sh.pay)setStatus(sh)});renderTabs();render();updateChrome();toast(`Đã chuyển ${moved.length} PO trả sau từ “Chờ gửi UNC” → “Hoàn thành” và ghi “Đã thanh toán” vào Ghi chú phiếu (đã có UNC chuyển tiền): ${moved.slice(0,6).join("; ")}${moved.length>6?"…":""}`)}
   return moved.length;
 }
 const ctApplyAll=()=>ctApplyNotes()+ctAutoDone();
