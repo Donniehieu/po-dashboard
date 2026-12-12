@@ -5026,7 +5026,7 @@ const dbtCoName=s=>/dung qu/i.test(s||"")?"DQ":"PH"; // tên công ty có “Dun
 function nccDebtRows(){
   const S=nccSheets();if(!S)return null;
   const items=S.ds.rows.filter(r=>r.v[S.nc.idx]!=null&&String(r.v[S.nc.idx]).trim()).map(r=>({name:String(r.v[S.nc.idx]).trim(),row:r}));
-  const cache=new Map(items.map(it=>[it,NCC.cands(it.name)])),by=new Map(),memo=new Map();
+  const cache=new Map(items.map(it=>[it,NCC.cands(it.name)])),by=new Map(),memo=new Map(),noteP=new Set(); // noteP: mã PO có chữ “Đã thanh toán” ở Note / Ghi chú PO / Ghi chú
   const get=sup=>{let key=memo.get(sup);
     if(key===undefined){const f=NCC.find(sup,items,cache);key=f.hits.length?f.hits[0].name:null;memo.set(sup,key)}
     const k=key||sup,o=by.get(k)||{name:k,inDs:!!key,cls:"",paid:[],unpaid:[]};
@@ -5036,14 +5036,16 @@ function nccDebtRows(){
     sh.rows.forEach(r=>{
       const sup=String(r.v[ci]??"").trim();if(!sup)return;
       const o=get(sup),pi=poPayInfo(sh,r),amt=sh.money?+r.v[sh.money.idx]||0:0,code=String(r.v[sh.title]??"").trim(),dc=sh.cols.find(c=>norm(c.name)==='ngày nhận hàng dự kiến');
+      if(poNotePaid(sh,r))noteP.add(code.toUpperCase());
       (pi.paid?o.paid:o.unpaid).push({code,amt,wf:r.wf,state:pi.state});
       if(!pi.live.length)(pi.paid?(o.pays=o.pays||{paid:[],unpaid:[]}).paid:(o.pays=o.pays||{paid:[],unpaid:[]}).unpaid).push({no:"",po:code,amt,label:code+"-chưa có phiếu",co:/^POKDQ/i.test(code)?"DQ":"PH",dt:dc?dbtTm(r.v[dc.idx]):Infinity}); // PO chưa có phiếu PAY/BNK
     })});
   const ps=state.sheets.find(x=>x.pay),psi=ps?state.sheets.indexOf(ps):-1;
   if(ps&&ps.sub!=null&&ps.payStIdx!=null)ps.rows.forEach(r=>{ // số tiền theo phiếu PAY/BNK: Đã / Chưa thanh toán (bỏ phiếu hủy, không còn trên Odoo)
-    const sup=String(r.v[ps.sub]??"").trim()||"(Chưa ghi NCC)",st=wfn(r.v[ps.payStIdx]);if(st!=="đã thanh toán"&&st!=="chưa thanh toán")return;
+    const sup=String(r.v[ps.sub]??"").trim()||"(Chưa ghi NCC)";let st=wfn(r.v[ps.payStIdx]);if(st!=="đã thanh toán"&&st!=="chưa thanh toán")return;
     const o=get(sup),amt=ps.money?+r.v[ps.money.idx]||0:0,dl=ps.cols.find(c=>norm(c.name)==='ngày lập'),no=String(r.v[ps.title]??"").trim();
     const pos=ps.payPoIdx!=null?[...new Set(String(r.v[ps.payPoIdx]??"").split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean))]:[];
+    if(st==="chưa thanh toán"&&pos.some(c=>noteP.has(c.toUpperCase())))st="đã thanh toán"; // PO liên quan đã ghi “Đã thanh toán” -> phiếu tính vào cột Đã thanh toán
     const cur=ps.payCurIdx!=null?String(r.v[ps.payCurIdx]??"").trim():"";
     (o.pays=o.pays||{paid:[],unpaid:[]})[st==="đã thanh toán"?"paid":"unpaid"].push({no,po:pos[0]||"",amt,auto:!!r.autoPaid,label:r.autoPaid&&/bnk/i.test(cur)?cur:pos.length?no+"-"+pos.join(","):no,co:dbtCoName(ps.payCoIdx!=null?String(r.v[ps.payCoIdx]??""):""),dt:dl?dbtTm(r.v[dl.idx]):Infinity});
   });
@@ -5149,11 +5151,16 @@ function po360Plan(sh,r,pays){
   return out;
 }
 /* thanh toán của một PO: Hoàn thành = đã thanh toán; chưa Hoàn thành thì xét các phiếu PAY gắn với PO (PO liên quan hoặc PAY ghi trong Note/Ghi chú) */
+/* PO có cụm “Đã thanh toán” trong cột Note (Tiến độ), Ghi chú PO hoặc Ghi chú = đã thanh toán (trừ “chưa thanh toán”) */
+function poNotePaid(sh,r){
+  for(const ci of [sh.noteIdx,sh.pnIdx,sh.ghiIdx]){if(ci==null)continue;const t=wfn(r.v[ci]);if(/đã thanh toán/.test(t)&&!/chưa[^.;,]{0,12}thanh toán/.test(t))return true}
+  return false}
 function poPayInfo(sh,r){
   const pays=po360Pays(sh,r),st=x=>wfn(x.p.v[x.ps.payStIdx]),live=pays.filter(x=>st(x)==="chưa thanh toán"||st(x)==="đã thanh toán"),np=live.filter(x=>st(x)==="đã thanh toán").length;
   let state_,paid=false;
   if(r.done){state_="Đã thanh toán";paid=true}
   else if(live.length&&np===live.length){state_="Đã thanh toán";paid=true}
+  else if(poNotePaid(sh,r)){state_="Đã thanh toán";paid=true}
   else if(np>0)state_="Thanh toán một phần";
   else state_="Chưa thanh toán";
   return{pays,live,paid,state:state_};
