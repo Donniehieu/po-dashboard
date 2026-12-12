@@ -7463,7 +7463,7 @@ async function ctLoad(mode){
     if(mode==="manual")toast(same?"Không có dữ liệu mới ở sheet chuyển tiền.":"Đã cập nhật dữ liệu chuyển tiền ✔");
   }catch(e){CT.err=e.message} // lỗi thì vẫn giữ bản đã lưu trên máy (nếu có)
   CT.busy=false;if(state.active==="ctien")renderCtien();
-  if(CT.rows&&!CT.err){try{const n=ctApplyNotes();if(!n&&state.active==="today"&&state.sheets.length)render()}catch(e){console.error(e)}} // dữ liệu mới: note lại cho phiếu thanh toán
+  if(CT.rows&&!CT.err){try{const n=ctApplyAll();if(!n&&state.active==="today"&&state.sheets.length)render()}catch(e){console.error(e)}} // dữ liệu mới: note lại cho phiếu thanh toán
 }
 /* Lọc theo ô tìm + sắp xếp theo cột đang bấm tiêu đề: cột toàn ngày (dd/mm/yyyy) sắp theo ngày, cột toàn số sắp theo số, còn lại theo chữ */
 function ctView(){
@@ -7510,7 +7510,7 @@ function renderCtien(){
       if(v.length<2)throw new Error("file không có dòng dữ liệu (dòng đầu phải là tiêu đề)");
       CT.rows=v;CT.shown=200;CT.err="";CT.at=new Date().toLocaleString("vi-VN")+" (nhập từ file "+f.name+")";
       await kvSet(CT_CACHE,{rows:CT.rows,at:CT.at,id:ctId(),sheet:ctCfg().sheet||"CHUYEN_TIEN"});
-      try{ctApplyNotes()}catch(_){}
+      try{ctApplyAll()}catch(_){}
       toast("Đã nhập "+(v.length-1)+" dòng từ "+f.name+" ✔ (bấm “Tải lại” sẽ lấy lại dữ liệu từ Google Sheet)");renderCtien();
     }catch(err){toast("Không nhập được: "+err.message,true)}};
   const ctDraft=()=>({link:$("#ctLink").value.trim(),sheet:$("#ctSheet").value.trim()});
@@ -7566,6 +7566,34 @@ function ctApplyNotes(){
   if(n){renderTabs();render();updateChrome();toast(`Đã note “Đã có UNC” vào Ghi chú của ${n} phiếu thanh toán (theo bảng Chuyển tiền).`)}
   return n;
 }
+/* PO của NCC TRẢ SAU đang “Chờ gửi UNC”: mọi phiếu thanh toán (chưa hủy) gắn với PO đều đã có dòng trong bảng Chuyển tiền (cột Mã PAY, so theo phần số
+   sau khi bỏ chữ PAY và số 0 đầu; lấy từ cột Số PAY và Số chứng từ hiện tại của phiếu) -> PO chuyển “Hoàn thành”, cột Ghi chú PO ghi “Đã thanh toán”.
+   Chỉ chạy khi có quyền sửa; PO trả trước và PO ở bước khác không bị đụng tới. */
+let ctDoneBusy=false,ctDoneDeclined=false;
+function ctAutoDone(){
+  if(ctDoneBusy||viewOnly()||state.stale||!state.sheets.length||ctDoneDeclined)return 0;
+  const m=ctUncMap();if(!m)return 0;
+  const todo=[];
+  state.sheets.forEach((sh,si)=>{if(!sh.wf||sh.noteIdx==null)return;
+    for(const r of sh.rows){
+      if(r.done||r.wf!=="Chờ gửi UNC"||isPre(sh,r))continue;
+      const pays=po360Pays(sh,r).filter(x=>!(x.ps.payStIdx!=null&&/hủy|cancel/i.test(String(x.p.v[x.ps.payStIdx]??""))));
+      if(!pays.length)continue;
+      const hit=pays.map(x=>{const ns=[...payNums(x.p.v[x.ps.title]),...(x.ps.payCurIdx!=null?payNums(x.p.v[x.ps.payCurIdx]):[])];return ns.some(n=>m.has(n))});
+      if(hit.every(Boolean))todo.push({si,sh,r,pays:pays.map(x=>String(x.p.v[x.ps.title]??"").trim()).filter(Boolean)})}});
+  if(!todo.length)return 0;
+  if(todo.length>10&&!confirm(`Bảng Chuyển tiền cho thấy ${todo.length} PO trả sau đang “Chờ gửi UNC” đã được chuyển tiền.\nChuyển tất cả sang “Hoàn thành” và ghi “Đã thanh toán” vào Ghi chú PO?`)){ctDoneDeclined=true;return 0}
+  ctDoneBusy=true;const moved=[];
+  try{for(const t of todo){
+    if(!setWf(t.si,t.r,"Hoàn thành","Tự động (đã có UNC chuyển tiền)"))continue;
+    state.via="Tự động (đã có UNC chuyển tiền)";
+    try{if(t.sh.pnIdx!=null)setCell(t.si,t.r,t.sh.pnIdx,"Đã thanh toán")}finally{state.via="dashboard"}
+    moved.push(`${String(t.r.v[t.sh.title]??"").trim()} (${t.pays.join(", ")})`)}}
+  finally{ctDoneBusy=false;state.via="dashboard"}
+  if(moved.length){state.sheets.forEach(sh=>{if(sh.wf)setStatus(sh)});renderTabs();render();updateChrome();toast(`Đã chuyển ${moved.length} PO trả sau từ “Chờ gửi UNC” → “Hoàn thành” (đã có UNC chuyển tiền): ${moved.slice(0,6).join("; ")}${moved.length>6?"…":""}`)}
+  return moved.length;
+}
+const ctApplyAll=()=>ctApplyNotes()+ctAutoDone();
 function ctUncLine(t){ // dòng “Đã có UNC” trong thẻ Việc hôm nay của PO đang Chờ gửi UNC
   if(t.pay||!t.sh||!t.sh.wf||t.step!=="Chờ gửi UNC")return "";
   const m=ctUncMap();if(!m)return "";
@@ -7576,7 +7604,7 @@ function ctUncLine(t){ // dòng “Đã có UNC” trong thẻ Việc hôm nay c
 async function ctBoot(){ // sau khi nạp file dữ liệu: dùng bản Chuyển tiền đã lưu trên máy (không tải mạng) để note / hiển thị
   if(!CT.rows&&ctId())await ctCacheRead();
   if(!CT.rows)return;
-  const n=ctApplyNotes();
+  const n=ctApplyAll();
   if(!n&&(state.active==="today"||state.active==="overview")&&state.sheets.length)render();
 }
 function renderSuppliers(){
