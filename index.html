@@ -4582,6 +4582,13 @@ function tdInsightsBind(m){
 }
 
 /* ---- Việc hôm nay (DEMO): tự chấm điểm Gấp / Quan trọng / Dễ, tách riêng việc “Đang chờ” ---- */
+/* Phiếu thanh toán: ghi chú có “Đã thanh toán” / “Đã có UNC” thì nhãn bước theo trạng thái Odoo: KTT duyệt -> Chờ KTT duyệt; Chờ thanh toán -> Chờ TC Next bước; KTNH xác nhận -> Chờ KTNH Next bước */
+function payStepOf(sh,r){
+  const dflt="Chờ KT thanh toán";if(sh.ghiIdx==null||sh.payOdooIdx==null)return dflt;
+  if(!/đã thanh toán|đã có unc/.test(wfn(r.v[sh.ghiIdx])))return dflt;
+  const o=wfn(r.v[sh.payOdooIdx]);
+  return /ktt duyệt/.test(o)?"Chờ KTT duyệt":/chờ thanh toán/.test(o)?"Chờ TC Next bước":/ktnh/.test(o)?"Chờ KTNH Next bước":dflt;
+}
 const TD_WAIT=new Set(["Chờ báo giá","Chờ duyệt PO","Đã gửi NCC","Chờ nhận hàng","Chờ KT xác nhận công nợ","Đã gửi UNC"]); // đang chờ người khác, bạn chưa làm được gì ngay
 const TD_WHO={"Chờ báo giá":"NCC báo giá","Chờ duyệt PO":"người duyệt PO","Đã gửi NCC":"NCC xác nhận","Chờ nhận hàng":"hàng về","Chờ KT xác nhận công nợ":"kế toán","Đã gửi UNC":"NCC/KT xác nhận"};
 const t0=(r,sh)=>String(r.v[sh.title]??"").trim();
@@ -4657,7 +4664,7 @@ function tdCompute0(){
       const amt=sh.money?+r.v[sh.money.idx]||0:0,due=dueOf(sh,r);
       const late=r.st==="overdue"&&due instanceof Date?(sh.pay?bdLate(due):Math.round((TODAY-sod(due))/DAY)):0;
       const stuck=sh.wf?(stuckDays(sh,r)||0):0;
-      const step=sh.wf?r.wf:"Chờ KT thanh toán",seq=sh.wf&&sh.payIdx!=null&&isPay(r.v[sh.payIdx])?WF_PRE:WF_DEBT;
+      const step=sh.wf?r.wf:payStepOf(sh,r),seq=sh.wf&&sh.payIdx!=null&&isPay(r.v[sh.payIdx])?WF_PRE:WF_DEBT;
       const wait=sh.pay||TD_WAIT.has(step);
       // Gấp (0-100): trễ hạn nặng nhất; sắp đến hạn; đứng yên lâu ở một bước
       let u=0;const rs=[],bd=[]; // bd: các thành phần cấu thành điểm, hiện ở popup chuột phải
