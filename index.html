@@ -2851,7 +2851,7 @@ let _payMap=null,_payMapKey="";
 function payMapOf(){
   const ps=state.sheets.find(x=>x.pay);if(!ps||ps.payPoIdx==null)return null;
   const key=state.sheets.indexOf(ps)+":"+ps.rows.length+":"+state.pending.size;
-  if(_payMap&&_payMapKey===key)return _payMap;
+  if(_payMap&&_payMapKey===key&&_payMap.ps===ps)return _payMap; // bản lưu phải thuộc ĐÚNG sheet hiện tại (sau khi tải lại file, sheet mới cùng vị trí/số dòng nhưng là đối tượng khác)
   const byPo=new Map(),byPay=new Map();
   for(const r of ps.rows){
     const no=String(r.v[ps.title]??"").trim().toUpperCase();if(no)byPay.set(no,r);
