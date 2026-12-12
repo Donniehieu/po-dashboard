@@ -6932,13 +6932,16 @@ function dueTtRows(){
       out.total++;
       const due=new Date(rd.getFullYear(),rd.getMonth(),rd.getDate()+days),left=Math.round((due-TODAY)/DAY);
       if(left>DUE_WARN)return;
-      out.rows.push({co:dueCoOf(String(r.v[sh.title]??"").trim()),grp:(it&&gcol&&String(it.row.v[gcol.idx]??"").trim())||"(Chưa phân nhóm)",si,sh,r,code:String(r.v[sh.title]??"").trim(),sup:it?it.name:sup,amt:sh.money?+r.v[sh.money.idx]||0:0,rd,days,due,left,pay:pi.state,pays:pi.live.map(x=>String(x.p.v[x.ps.title]??"").trim()).filter(Boolean),wf:r.wf})})});
+      out.rows.push({co:dueCoOf(String(r.v[sh.title]??"").trim()),grp:(it&&gcol&&String(it.row.v[gcol.idx]??"").trim())||"(Chưa phân nhóm)",si,sh,r,code:String(r.v[sh.title]??"").trim(),sup:it?it.name:sup,amt:sh.money?+r.v[sh.money.idx]||0:0,rd,days,due,left,pay:pi.state,pays:pi.live.map(x=>String(x.p.v[x.ps.title]??"").trim()).filter(Boolean),wf:r.wf,bills:PB.map[String(r.v[sh.title]??"").trim()]||[]})})});
   out.rows.sort((a,b)=>a.left-b.left||b.amt-a.amt);return out}
 let dueQ="",dueOnlyLate=false;const dueSel=new Set(),dueCol=new Set(); // dueSel: mã PO đang tick chọn tạm (không lưu, mất khi tải lại trang)
 const DUE_CO=[["PH","Cty DNPH (Điện Nước Phúc Hà)"],["DQ","Cty Phúc Hà Dung Quất"]]; // thứ tự hiển thị: DNPH trên, Dung Quất dưới
 const dueCoOf=code=>/^POKDQ/i.test(code)?"DQ":"PH"; // cùng quy tắc với nccDebtRows
 /* Gom Công ty mua -> NCC -> PO; công ty/NCC có PO gấp nhất (quá hạn nhiều nhất / còn ít ngày nhất) lên trên, trong NCC thì PO gấp lên trước. STT đánh lại từ 1 trong mỗi công ty */
-function hdCell(x){const h=x.hd,t=x.hdt;
+function hdInvLink(h){return h?(h.mail?`<a href="${esc(h.mail)}" target="_blank" rel="noopener" title="Mở mail chứa hóa đơn (${esc(h.seller)} → ${esc(h.buyer||"")}, ${fmtN(h.total)} đ, ngày ${hdDate(h.date)})">${esc(h.no)}</a>`:esc(h.no)):""}
+function billCell(x){return (x.bills||[]).map(b=>{const g=bgOf(b.id),paid=b.p==="paid"||b.p==="in_payment";
+  return `<div class="billln" style="white-space:nowrap;line-height:1.7"><input type="checkbox" data-bill="${b.id}" ${dueBillSel.has(b.id)?"checked":""} title="Tick để gộp các bill của cùng NCC (nhiều bill = 1 hóa đơn VAT)"> <a href="${esc(billUrl(b))}" target="_blank" rel="noopener" title="Mở bill trên Odoo (${fmtN(b.t)} đ${b.d?", ngày "+hdDate(b.d):""}${b.r?", tham chiếu "+esc(b.r):""}${b.s==="draft"?", bill nháp":""}${paid?", đã thanh toán":""})">${esc(billLabel(b))}</a> <span class="sub">${fmtN(b.t)}</span>${g?` <span class="chip" style="--c:#7c3aed" title="Nhóm bill gộp ${esc(g.id)} (${g.bills.length} bill)">${esc(g.id)}</span><button class="btn sm" data-bgun="${esc(g.id)}" title="Bỏ nhóm ${esc(g.id)} (các bill về lẻ)" style="padding:0 5px">✕</button>`:""}</div>`}).join("")}
+function hdCell(x){if(x.hdb)return x.hdb.map(e=>`<div style="white-space:nowrap;line-height:1.7">${hdInvLink(e.inv)||'<span class="sub">—</span>'}</div>`).join("");const h=x.hd,t=x.hdt;
   const a=h?(h.mail?`<a href="${esc(h.mail)}" target="_blank" rel="noopener" title="Mở mail chứa hóa đơn (${esc(h.seller)} → ${esc(h.buyer||"")}, ${fmtN(h.total)} đ, ngày ${hdDate(h.date)})">${esc(h.no)}</a>`:esc(h.no)):"";
   if(!t)return a;const un=`<button class="btn sm" data-hdtun="${esc(t.id)}" title="Bỏ nhóm hóa đơn tạm ${esc(t.id)} (các PO về lẻ)" style="padding:0 5px">✕</button>`;
   return (a||`<span class="chip" style="--c:#7c3aed" title="Hóa đơn tạm gộp ${t.items.length} PO, tổng ${fmtN(t.items.reduce((s,i)=>s+(+i.amt||0),0))} đ. Chưa có hóa đơn VAT khớp.">${esc(t.id)} · tạm</span>`)+(a?` <span class="sub">(${esc(t.id)})</span>`:"")+" "+un}
@@ -6953,13 +6956,20 @@ function dueGroups(L){
     const ncc=[...m].map(([n,r])=>({n,r})).sort((a,b)=>cmp(a.r,b.r));let stt=0;
     const sel=rows.filter(x=>dueSel.has(x.code));
     const coC=dueCol.has("co:"+co);
-    html+=`<tr class="click" data-duet="co:${co}"><td style="background:var(--accent,#2563eb);color:#fff;padding:8px"><span style="color:#fff">${ck(rows,"co:"+co)}</span></td><td colspan="9" style="background:var(--accent,#2563eb);color:#fff;font-weight:700;padding:8px">${coC?"▸":"▾"} 🏢 ${esc(coName)} · ${rows.length} PO · ${fmtN(sm(rows))}${bad(rows)?` · ${bad(rows)} quá hạn`:""}${sel.length?` · <u>đã chọn ${sel.length} PO: ${fmtN(sm(sel))}</u>`:""}</td></tr>`;
+    html+=`<tr class="click" data-duet="co:${co}"><td style="background:var(--accent,#2563eb);color:#fff;padding:8px"><span style="color:#fff">${ck(rows,"co:"+co)}</span></td><td colspan="10" style="background:var(--accent,#2563eb);color:#fff;font-weight:700;padding:8px">${coC?"▸":"▾"} 🏢 ${esc(coName)} · ${rows.length} PO · ${fmtN(sm(rows))}${bad(rows)?` · ${bad(rows)} quá hạn`:""}${sel.length?` · <u>đã chọn ${sel.length} PO: ${fmtN(sm(sel))}</u>`:""}</td></tr>`;
     ncc.forEach(N=>{const nk="ncc:"+co+"|"+N.n,nC=dueCol.has(nk);
-      if(!coC)html+=`<tr class="click" data-duet="${esc(nk)}"><td style="background:var(--card-2,rgba(128,128,128,.12));padding:8px">${ck(N.r,nk)}</td><td colspan="9" style="background:var(--card-2,rgba(128,128,128,.12));font-weight:700;padding:8px">${nC?"▸":"▾"} 🏭 ${esc(N.n)} ${tag(N.r)}</td></tr>`;
+      if(!coC)html+=`<tr class="click" data-duet="${esc(nk)}"><td style="background:var(--card-2,rgba(128,128,128,.12));padding:8px">${ck(N.r,nk)}</td><td colspan="10" style="background:var(--card-2,rgba(128,128,128,.12));font-weight:700;padding:8px">${nC?"▸":"▾"} 🏭 ${esc(N.n)} ${tag(N.r)}</td></tr>`;
       N.r.sort((a,b)=>a.left-b.left||b.amt-a.amt).forEach(x=>{x.i=i++;++stt;if(coC||nC)return;
-        html+=`<tr class="click" data-due="${x.i}" title="Bấm dòng để tick / bỏ tick"><td onclick="event.stopPropagation()"><input type="checkbox" data-duec="${esc(x.code)}" ${dueSel.has(x.code)?"checked":""} title="Tick tạm để cộng tổng tiền cần thanh toán"></td><td class="num">${stt}</td><td><a href="#" data-duepo="${x.i}" title="Mở tab Công nợ NCC của NCC này">${esc(x.code)}</a></td><td class="num">${fmtN(x.amt)}</td><td onclick="event.stopPropagation()">${hdCell(x)}</td><td>${fmtD(x.rd)}</td><td class="num">${x.days}</td><td>${fmtD(x.due)}</td><td style="font-weight:700;color:${x.left<0?"var(--bad)":x.left<=2?"var(--warn)":"inherit"}">${x.left<0?"quá "+(-x.left)+" ngày":x.left===0?"hôm nay":"còn "+x.left+" ngày"}</td><td>${esc(x.wf||"")}</td></tr>`})});
+        html+=`<tr class="click" data-due="${x.i}" title="Bấm dòng để tick / bỏ tick"><td onclick="event.stopPropagation()"><input type="checkbox" data-duec="${esc(x.code)}" ${dueSel.has(x.code)?"checked":""} title="Tick tạm để cộng tổng tiền cần thanh toán"></td><td class="num">${stt}</td><td><a href="#" data-duepo="${x.i}" title="Mở tab Công nợ NCC của NCC này">${esc(x.code)}</a></td><td class="num">${fmtN(x.amt)}</td><td onclick="event.stopPropagation()">${billCell(x)}</td><td onclick="event.stopPropagation()">${hdCell(x)}</td><td>${fmtD(x.rd)}</td><td class="num">${x.days}</td><td>${fmtD(x.due)}</td><td style="font-weight:700;color:${x.left<0?"var(--bad)":x.left<=2?"var(--warn)":"inherit"}">${x.left<0?"quá "+(-x.left)+" ngày":x.left===0?"hôm nay":"còn "+x.left+" ngày"}</td><td>${esc(x.wf||"")}</td></tr>`})});
   }
   return html}
+function dueBillList(rows){const m=new Map();rows.forEach(x=>(x.bills||[]).forEach(b=>m.set(b.id,{b,x})));return [...dueBillSel].map(id=>m.get(id)).filter(Boolean)}
+function dueBillBarHtml(rows){
+  const sel=dueBillList(rows),all=rows.some(x=>(x.bills||[]).length);
+  if(!all)return `🧾 Chưa có số bill nào (cần một lần đồng bộ Odoo để lấy bill của các PO).`;
+  if(!sel.length)return `🧾 Tick ô trước <b>số bill</b> để gộp nhiều bill của cùng NCC thành 1 hóa đơn VAT (bấm vào số bill để mở bill trên Odoo). PO đã có bill thì khớp hóa đơn theo bill, PO chưa có bill khớp theo PO.`;
+  const tot=sel.reduce((t,e)=>t+(+e.b.t||0),0),sups=new Set(sel.map(e=>e.x.sup));
+  return `🧾 <b>Đã chọn ${sel.length} bill · ${fmtN(tot)}</b>${sups.size>1?` <span style="color:var(--bad)">(khác NCC, chưa gộp được)</span>`:""} <button class="btn sm" id="dueBClr">✕ Bỏ chọn</button>${sel.length>=2?` <button class="btn sm" id="dueBMk" style="font-weight:700" title="Gộp các bill đã tick (cùng NCC) thành 1 nhóm để khớp với 1 hóa đơn VAT có tổng tiền bằng tổng các bill">🔗 Gộp bill thành 1 hóa đơn</button>`:""}`}
 function dueSelHtml(rows){
   const sel=rows.filter(x=>dueSel.has(x.code)),sm=a=>a.reduce((t,x)=>t+x.amt,0);
   if(!sel.length)return `☑ Tick ô bên trái từng PO (hoặc ô của NCC / công ty) để cộng tổng số tiền cần thanh toán.`;
@@ -6967,6 +6977,13 @@ function dueSelHtml(rows){
 /* ===== Danh sách hóa đơn (tool tải hóa đơn NCC từ Gmail, chạy trên máy có cài tool: python main.py --watch).
    Dữ liệu qua repo dữ liệu: invoices.json (tool ghi), invoice-config.json (cấu hình, dashboard ghi), invoice-run.json (yêu cầu chạy + log). ===== */
 const HD={alive:null,inst:null,sup:null,temps:store.get("hdTemp")||[],inv:[],review:[],updated:"",run:null,cfg:null,loaded:false,busy:false,err:"",q:"",from:"",to:"",sort:{k:"date",dir:-1},showRev:false,timer:null,memo:null};
+HD.bgroups=store.get("hdBGroup")||[]; // nhóm bill gộp (nhiều bill = 1 hóa đơn VAT), lưu ở invoice-bgroup.json
+const PB={map:{}}; // số bill của từng PO (po-bills.json do đồng bộ Odoo ghi): {mã PO: [{id,n,s,p,t,d,r,cid}]}
+const billLabel=b=>b.n||("Nháp #"+b.id);
+const billUrl=b=>{let o="https://erp.dekko.com.vn";try{o=new URL(ODOO_LIST()).origin}catch(e){}return `${o}/odoo/vendor-bills/${b.id}${b.cid?"?cids="+b.cid:""}`};
+const dueBillSel=new Set(); // id bill đang tick để gộp (không lưu)
+const bgOf=id=>(HD.bgroups||[]).find(g=>g.bills.some(b=>b.id===id))||null;
+async function hdBGroupSave(){store.set("hdBGroup",HD.bgroups);HD.memo=null;if(ghReady())await hdSend("invoice-bgroup.json",HD.bgroups,"Dashboard: lưu nhóm bill gộp")}
 const hdJson=o=>o&&o.buf?JSON.parse(new TextDecoder().decode(o.buf)):null;
 const hdDefCfg=()=>{const t=new Date(),p=n=>String(n).padStart(2,"0"),iso=d=>d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());return {output_dir:"",from:iso(new Date(t.getFullYear(),t.getMonth(),1)),to:iso(t),gmail_account:"",force:false,subject_keywords:["hóa đơn"],suppliers:[],import_dir:"",excel_name:"HoaDon.xlsx",month_folder_format:"%Y-%m",max_link_downloads:8,workers:4,use_browser:true,save_files:false,my_companies:{},auto:{enabled:false,times:["08:00","13:00","17:00"],days_back:7}}};
 async function hdLoad(force){
@@ -6974,8 +6991,10 @@ async function hdLoad(force){
   try{
     if(!force){const c=await kvGet("hd:inv");if(c&&c.j&&!HD.loaded){HD.inv=c.j.invoices||[];HD.review=c.j.review||[];HD.updated=c.j.updated||"";HD.loaded=true;HD.memo=null;hdRedraw()}}
     if(ghReady()){
-      const [a,b,c,tp,sp,ins,al]=await Promise.all([ghFetchPath(dataDir()+"invoices.json","hd:raw:inv").catch(e=>{throw e}),ghFetchPath(dataDir()+"invoice-config.json","hd:raw:cfg").catch(()=>null),ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run").catch(()=>null),ghFetchPath(dataDir()+"invoice-temp.json","hd:raw:tmp").catch(()=>null),ghFetchPath(dataDir()+"invoice-suppliers.json","hd:raw:sup").catch(()=>null),ghFetchPath(dataDir()+"invoice-install.json","hd:raw:ins").catch(()=>null),ghFetchPath(dataDir()+"invoice-alive.json","hd:raw:alv").catch(()=>null)]);
+      const [a,b,c,tp,sp,ins,al,pbx,bgx]=await Promise.all([ghFetchPath(dataDir()+"invoices.json","hd:raw:inv").catch(e=>{throw e}),ghFetchPath(dataDir()+"invoice-config.json","hd:raw:cfg").catch(()=>null),ghFetchPath(dataDir()+"invoice-run.json","hd:raw:run").catch(()=>null),ghFetchPath(dataDir()+"invoice-temp.json","hd:raw:tmp").catch(()=>null),ghFetchPath(dataDir()+"invoice-suppliers.json","hd:raw:sup").catch(()=>null),ghFetchPath(dataDir()+"invoice-install.json","hd:raw:ins").catch(()=>null),ghFetchPath(dataDir()+"invoice-alive.json","hd:raw:alv").catch(()=>null),ghFetchPath(dataDir()+"po-bills.json","pb:raw").catch(()=>null),ghFetchPath(dataDir()+"invoice-bgroup.json","hd:raw:bg").catch(()=>null)]);
       HD.inst=hdJson(ins);HD.alive=hdJson(al);
+      {const t=hdJson(pbx);if(t&&typeof t==="object"&&!Array.isArray(t))PB.map=t}
+      {const t=hdJson(bgx);if(Array.isArray(t)){HD.bgroups=t;store.set("hdBGroup",t)}}
       {const t=hdJson(sp);if(Array.isArray(t)&&!HD.supDirty)HD.sup=t}
       {const t=hdJson(tp);if(Array.isArray(t)){HD.temps=t;store.set("hdTemp",t)}}
       const j=hdJson(a);if(j){HD.inv=j.invoices||[];HD.review=j.review||[];HD.updated=j.updated||"";kvSet("hd:inv",{j})}
@@ -7001,25 +7020,38 @@ function hdAllPo(){
     find=sup=>{if(memo.has(sup))return memo.get(sup);let n=sup;try{const f=NCC.find(sup,items,cache);if(f.hits.length)n=f.hits[0].name}catch(e){}memo.set(sup,n);return n}}
   state.sheets.forEach(sh=>{if(!sh.wf)return;const ci=poSupplierOf(sh),ri=sh.cols.find(c=>norm(c.name)==="ngày nhập kho");if(ci==null||!ri||!sh.money)return;
     sh.rows.forEach(r=>{const code=String(r.v[sh.title]??"").trim(),sup=String(r.v[ci]??"").trim(),rd=dueParseD(r.v[ri.idx]),amt=+r.v[sh.money.idx]||0;
-      if(code&&sup&&rd&&amt>0)out.push({code,sup:find?find(sup):sup,amt,rd,co:dueCoOf(code)})})});
+      if(code&&sup&&rd&&amt>0)out.push({code,sup:find?find(sup):sup,amt,rd,co:dueCoOf(code),bills:PB.map[code]||[]})})});
   return out}
 function hdMatch(rows){
   if(!HD.inv.length||!rows.length)return new Map();
-  const sig=HD.inv.length+"|"+HD.updated+"|"+HD_TOL+"|"+JSON.stringify(HD.temps||[])+"|"+rows.map(x=>x.code+":"+x.amt+":"+x.co+":"+hdDay(x.rd)).join(",");if(HD.memo&&HD.memo.sig===sig)return HD.memo.map;
+  const sig=HD.inv.length+"|"+HD.updated+"|"+HD_TOL+"|"+JSON.stringify(HD.temps||[])+"|"+JSON.stringify(HD.bgroups||[])+"|"+rows.map(x=>x.code+":"+x.amt+":"+x.co+":"+hdDay(x.rd)+":"+(x.bills||[]).map(b=>b.id+"/"+b.t+"/"+b.d).join("+")).join(",");if(HD.memo&&HD.memo.sig===sig)return HD.memo.map;
   const sellers=[...new Set(HD.inv.map(v=>v.seller).filter(Boolean))].map(n=>({name:n})),cache=new Map(sellers.map(it=>[it,NCC.cands(it.name)])),sm=new Map();
   const sellerOf=sup=>{if(sm.has(sup))return sm.get(sup);let s=new Set();try{NCC.find(sup,sellers,cache).hits.forEach(h=>s.add(h.name))}catch(e){}sm.set(sup,s);return s};
   const used=new Set(),map=new Map(),D=864e5,tol=HD_TOL*D,inTemp=new Set();
-  const units=[];
-  (HD.temps||[]).forEach(t=>{const its=t.items||[];t.items.forEach(it=>inTemp.add(it.code));
+  const units=[],hasBill=new Set(rows.filter(x=>(x.bills||[]).length).map(x=>x.code)),byId=new Map(),billRes=new Map();
+  /* Ưu tiên khớp theo BILL (nhóm bill gộp trước, rồi từng bill); PO đã có bill chỉ khớp theo bill. PO CHƯA có bill thì khớp theo PO (như cũ). */
+  rows.forEach(x=>(x.bills||[]).forEach(b=>byId.set(b.id,{b,x})));
+  const inG=new Set();
+  (HD.bgroups||[]).forEach(g=>{const ms=g.bills.map(m=>byId.get(m.id)).filter(Boolean);if(!ms.length)return;ms.forEach(m=>inG.add(m.b.id));
+    const ds=ms.map(m=>m.b.d?hdIsoDay(m.b.d):hdDay(m.x.rd)).filter(v=>!isNaN(v));
+    units.push({g,bills:ms.map(m=>m.b),co:ms[0].x.co,sup:ms[0].x.sup,amt:ms.reduce((a,m)=>a+(+m.b.t||0),0),lo:ds.length?Math.min(...ds):NaN,hi:ds.length?Math.max(...ds):NaN,prio:0})});
+  byId.forEach(({b,x})=>{if(inG.has(b.id))return;const d=b.d?hdIsoDay(b.d):hdDay(x.rd);
+    units.push({g:null,bills:[b],co:x.co,sup:x.sup,amt:+b.t||0,lo:d,hi:d,prio:0.5+(isNaN(d)?0:d)/1e14})});
+  (HD.temps||[]).forEach(t=>{const its=(t.items||[]).filter(it=>!hasBill.has(it.code));(t.items||[]).forEach(it=>inTemp.add(it.code));if(!its.length)return;
     const ds=its.map(it=>hdIsoDay(it.rd)).filter(v=>!isNaN(v));
-    units.push({t,codes:its.map(it=>it.code),co:its.length?dueCoOf(its[0].code):"",sup:t.sup,amt:its.reduce((a,it)=>a+(+it.amt||0),0),lo:ds.length?Math.min(...ds):NaN,hi:ds.length?Math.max(...ds):NaN,prio:0})});
-  rows.forEach(x=>{if(inTemp.has(x.code))return;units.push({t:null,codes:[x.code],co:x.co,sup:x.sup,amt:x.amt,lo:hdDay(x.rd),hi:hdDay(x.rd),prio:1+(isNaN(hdDay(x.rd))?0:hdDay(x.rd))/1e14})});
-  units.sort((a,b)=>a.prio-b.prio).forEach(u=>{if(!(u.amt>0))return;const S=sellerOf(u.sup);if(!S.size)return;
-    const i=HD.inv.findIndex((v,k)=>{if(used.has(k)||!S.has(v.seller)||v.total==null||Math.abs(v.total-u.amt)>=1)return false;
+    units.push({t,codes:its.map(it=>it.code),co:dueCoOf(its[0].code),sup:t.sup,amt:its.reduce((a,it)=>a+(+it.amt||0),0),lo:ds.length?Math.min(...ds):NaN,hi:ds.length?Math.max(...ds):NaN,prio:0})});
+  rows.forEach(x=>{if(inTemp.has(x.code)||hasBill.has(x.code))return;units.push({t:null,codes:[x.code],co:x.co,sup:x.sup,amt:x.amt,lo:hdDay(x.rd),hi:hdDay(x.rd),prio:1+(isNaN(hdDay(x.rd))?0:hdDay(x.rd))/1e14})});
+  units.sort((a,b)=>a.prio-b.prio).forEach(u=>{const S=u.amt>0?sellerOf(u.sup):null;
+    let i=-1;
+    if(S&&S.size)i=HD.inv.findIndex((v,k)=>{if(used.has(k)||!S.has(v.seller)||v.total==null||Math.abs(v.total-u.amt)>=1)return false;
       const bc=hdBuyerCo(v.buyer);if(bc&&u.co&&bc!==u.co)return false; // người mua phải đúng công ty mua của PO
       if(isNaN(u.lo))return true;const d=hdIsoDay(v.date);return !isNaN(d)&&d>=u.lo-tol&&d<=u.hi+tol});
     if(i>=0)used.add(i);
-    u.codes.forEach(c=>map.set(c,{inv:i>=0?HD.inv[i]:null,t:u.t}))});
+    if(u.bills)u.bills.forEach(b=>billRes.set(b.id,{inv:i>=0?HD.inv[i]:null,g:u.g}));
+    else u.codes.forEach(c=>map.set(c,{inv:i>=0?HD.inv[i]:null,t:u.t}))});
+  rows.forEach(x=>{if(!(x.bills||[]).length)return;
+    const bl=x.bills.map(b=>({b,inv:(billRes.get(b.id)||{}).inv||null,g:(billRes.get(b.id)||{}).g||null}));
+    map.set(x.code,{inv:(bl.find(e=>e.inv)||{}).inv||null,t:null,bills:bl})});
   HD.memo={sig,map};return map}
 async function hdTempSave(){store.set("hdTemp",HD.temps);HD.memo=null;if(ghReady())await hdSend("invoice-temp.json",HD.temps,"Dashboard: lưu hóa đơn tạm (gộp PO)")}
 const HD_STEPS=[["py","Kiểm tra / cài Python"],["dl","Tải tool về máy"],["cfg","Ghi cấu hình + mã truy cập"],["deps","Cài thư viện Python"],["login","Đăng nhập Google (chọn tài khoản trên máy đang cài)"],["start","Khởi động tool chạy nền"]];
@@ -7226,8 +7258,8 @@ function renderHdon(){
 function renderDueTt(){
   const d=dueTtRows(),q=NCC.fold(dueQ).trim();
   if(!HD.tried)hdLoad();
-  {const hm=hdMatch(hdAllPo());d.rows.forEach(x=>{const o=hm.get(x.code);x.hd=o?o.inv:null;x.hdt=o?o.t:null})}
-  const L=d.rows.filter(x=>(!q||NCC.fold(x.sup+" "+x.code).includes(q))&&(!dueOnlyLate||x.left<0));
+  {const hm=hdMatch(hdAllPo());d.rows.forEach(x=>{const o=hm.get(x.code);x.hd=o?o.inv:null;x.hdt=o?o.t:null;x.hdb=o&&o.bills?o.bills:null})}
+  const L=d.rows.filter(x=>(!q||NCC.fold(x.sup+" "+x.code+" "+x.bills.map(b=>billLabel(b)+" "+(b.r||"")).join(" ")).includes(q))&&(!dueOnlyLate||x.left<0));
   const late=d.rows.filter(x=>x.left<0),soon=d.rows.length-late.length,sum=a=>a.reduce((t,x)=>t+x.amt,0);
   const warns=[];
   if(d.noCol)warns.push(`Tab <b>Công nợ NCC</b> chưa có cột <b>“Số ngày công nợ”</b> (đồng bộ Odoo kế tiếp sẽ tự thêm cột này; hoặc thêm tay vào dòng tiêu đề).`);
@@ -7235,13 +7267,14 @@ function renderDueTt(){
   if(d.noTerm.size)warns.push(`<b>${d.noTerm.size} NCC</b> có PO đã nhập kho nhưng chưa có “Số ngày công nợ” nên chưa tính hạn: <i>${esc([...d.noTerm].slice(0,8).map(([k,n])=>k+" ("+n+" PO)").join("; "))}${d.noTerm.size>8?"…":""}</i>`);
   if(d.noDate)warns.push(`${d.noDate} PO đã nhận hết hàng nhưng chưa có “Ngày nhập kho” nên chưa tính hạn.`);
   const chip=(c,t)=>`<span class="chip" style="--c:${c}">${t}</span>`;
-  setMain(`<div class="toolbar"><input type="search" id="dueq" placeholder="Tìm NCC / mã PO…" value="${esc(dueQ)}"><label class="sub" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="dueLate" ${dueOnlyLate?"checked":""}>Chỉ quá hạn</label><label class="sub" style="display:inline-flex;gap:4px;align-items:center" title="Hóa đơn VAT khớp khi cùng NCC, cùng số tiền và ngày hóa đơn cách ngày nhập kho không quá số ngày này">HĐ ±<input type="number" id="hdTolN" min="0" max="365" value="${HD_TOL}" style="width:56px"> ngày</label><button class="btn sm" id="dueCloseAll" title="Thu gọn tất cả nhóm công ty và NCC">▸ Đóng các nhóm</button><button class="btn sm" id="dueOpenAll" title="Mở tất cả nhóm công ty và NCC">▾ Mở các nhóm</button><span class="sub">${L.length} PO · gom theo NCC, PO gấp nhất lên trên</span></div>
+  setMain(`<div class="toolbar"><input type="search" id="dueq" placeholder="Tìm NCC / mã PO / số bill…" value="${esc(dueQ)}"><label class="sub" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="dueLate" ${dueOnlyLate?"checked":""}>Chỉ quá hạn</label><label class="sub" style="display:inline-flex;gap:4px;align-items:center" title="Hóa đơn VAT khớp khi cùng NCC, cùng số tiền và ngày hóa đơn cách ngày nhập kho không quá số ngày này">HĐ ±<input type="number" id="hdTolN" min="0" max="365" value="${HD_TOL}" style="width:56px"> ngày</label><button class="btn sm" id="dueCloseAll" title="Thu gọn tất cả nhóm công ty và NCC">▸ Đóng các nhóm</button><button class="btn sm" id="dueOpenAll" title="Mở tất cả nhóm công ty và NCC">▾ Mở các nhóm</button><span class="sub">${L.length} PO · gom theo NCC, PO gấp nhất lên trên</span></div>
    <div class="note" style="margin:0 0 10px">Hạn thanh toán = <b>Ngày nhập kho + Số ngày công nợ</b> của NCC (cột ở tab Công nợ NCC). PO công nợ <b>chưa có phiếu PAY/BNK</b> còn <b>≤ <input type="number" id="dueWarnN" min="0" max="365" value="${DUE_WARN}" style="width:64px;font-weight:700" title="Số ngày cảnh báo trước hạn"> ngày</b> <button class="btn sm" id="dueWarnGo" title="Áp dụng số ngày mới và lọc lại danh sách">↻ Chạy lại</button> tới hạn (hoặc đã quá hạn) được liệt kê để làm thanh toán. Hôm nay: ${fmtD(TODAY)}.</div>
    <div class="note" id="dueSelBar" style="margin:0 0 10px;position:sticky;top:0;z-index:5;border-color:var(--ok)">${dueSelHtml(d.rows)}</div>
+   <div class="note" id="dueBillBar" style="margin:0 0 10px">${dueBillBarHtml(d.rows)}</div>
    <div class="dbt-sum" style="margin-bottom:10px">${chip("var(--bad)",`Quá hạn ${late.length} PO · ${fmtN(sum(late))}`)} ${chip("var(--warn)",`Còn ≤ ${DUE_WARN} ngày ${soon} PO · ${fmtN(sum(d.rows)-sum(late))}`)}</div>
    ${warns.map(w=>`<div class="note" style="margin:0 0 8px;border-color:var(--warn)">⚠ ${w}</div>`).join("")}
-   <div class="card scroll-x"><table class="mini duett"><thead><tr><th></th><th style="text-align:right">STT</th><th>Mã PO</th><th style="text-align:right">Giá trị</th><th>Số hóa đơn</th><th>Ngày nhập kho</th><th style="text-align:right">Số ngày CN</th><th>Hạn TT</th><th>Còn lại</th><th>Tiến độ</th></tr></thead><tbody>`+
-   (L.length?dueGroups(L):`<tr><td colspan="10" class="sub" style="padding:16px">Không có PO nào đến hạn thanh toán.</td></tr>`)+`</tbody></table></div>`);
+   <div class="card scroll-x"><table class="mini duett"><thead><tr><th></th><th style="text-align:right">STT</th><th>Mã PO</th><th style="text-align:right">Giá trị</th><th>Số bill</th><th>Số hóa đơn</th><th>Ngày nhập kho</th><th style="text-align:right">Số ngày CN</th><th>Hạn TT</th><th>Còn lại</th><th>Tiến độ</th></tr></thead><tbody>`+
+   (L.length?dueGroups(L):`<tr><td colspan="11" class="sub" style="padding:16px">Không có PO nào đến hạn thanh toán.</td></tr>`)+`</tbody></table></div>`);
   const dwGo=()=>{const v=Math.max(0,Math.min(365,parseInt($("#dueWarnN").value)));if(isNaN(v))return;DUE_WARN=v;store.set("dueWarn",v);renderDueTt()};
   $("#hdTolN").onchange=e=>{const v=Math.max(0,Math.min(365,parseInt(e.target.value)));if(isNaN(v))return;HD_TOL=v;store.set("hdTol",v);HD.cfg=HD.cfg||hdDefCfg();HD.cfg.tol=v;hdCfgSave();renderDueTt()};
   const mk=$("#dueMk");if(mk)mk.onclick=async()=>{if(viewOnly())return toast(VIEW_MSG,true);
@@ -7258,6 +7291,19 @@ function renderDueTt(){
   $("#main").querySelectorAll("[data-duec]").forEach(c=>c.onchange=()=>{c.checked?dueSel.add(c.dataset.duec):dueSel.delete(c.dataset.duec);redraw()});
   $("#main").querySelectorAll("[data-duek]").forEach(c=>c.onchange=()=>{const k=c.dataset.duek,rs=k.startsWith("co:")?L.filter(x=>x.co===k.slice(3)):(()=>{const [co,n]=k.slice(4).split("|");return L.filter(x=>x.co===co&&x.sup===n)})();rs.forEach(x=>c.checked?dueSel.add(x.code):dueSel.delete(x.code));redraw()});
   const cl=$("#dueClr");if(cl)cl.onclick=()=>{dueSel.clear();redraw()};
+  $("#main").querySelectorAll("[data-bill]").forEach(c=>c.onchange=()=>{const id=+c.dataset.bill;c.checked?dueBillSel.add(id):dueBillSel.delete(id);const b=$("#dueBillBar");if(b){b.innerHTML=dueBillBarHtml(d.rows);bindBill()}});
+  function bindBill(){const c1=$("#dueBClr"),mk2=$("#dueBMk");
+    if(c1)c1.onclick=()=>{dueBillSel.clear();redraw()};
+    if(mk2)mk2.onclick=async()=>{if(viewOnly())return toast(VIEW_MSG,true);
+      const sel=dueBillList(d.rows);if(sel.length<2)return toast("Tick ít nhất 2 bill của cùng một NCC để gộp.",true);
+      if(new Set(sel.map(e=>e.x.sup)).size>1)return toast("Chỉ gộp được các bill của cùng một NCC.",true);
+      const dup=sel.filter(e=>bgOf(e.b.id));if(dup.length)return toast("Bill đã nằm trong nhóm khác: "+dup.map(e=>billLabel(e.b)).join(", ")+". Bấm ✕ cạnh nhóm đó để bỏ nhóm cũ trước.",true);
+      const n=Math.max(0,...(HD.bgroups||[]).map(g=>+String(g.id).replace(/\D/g,"")||0))+1,g={id:"HDB-"+String(n).padStart(3,"0"),sup:sel[0].x.sup,created:ktnhToday(),bills:sel.map(e=>({id:e.b.id,n:billLabel(e.b),amt:+e.b.t||0,po:e.x.code}))};
+      HD.bgroups=(HD.bgroups||[]).concat([g]);dueBillSel.clear();
+      try{await hdBGroupSave();toast(`Đã gộp ${sel.length} bill thành ${g.id} (${fmtN(g.bills.reduce((a,b)=>a+b.amt,0))} đ).`)}catch(e){toast("Đã gộp trên máy này nhưng chưa lưu được lên GitHub: "+e.message,true)}renderDueTt()}}
+  bindBill();
+  $("#main").querySelectorAll("[data-bgun]").forEach(b=>b.onclick=async ev=>{ev.stopPropagation();if(viewOnly())return toast(VIEW_MSG,true);
+    HD.bgroups=(HD.bgroups||[]).filter(g=>g.id!==b.dataset.bgun);try{await hdBGroupSave()}catch(e){toast("Chưa lưu được lên GitHub: "+e.message,true)}renderDueTt()});
   $("#dueLate").onchange=e=>{dueOnlyLate=e.target.checked;renderDueTt()};
   $("#dueCloseAll").onclick=()=>{L.forEach(x=>{dueCol.add("co:"+x.co);dueCol.add("ncc:"+x.co+"|"+x.sup)});redraw()};
   $("#dueOpenAll").onclick=()=>{dueCol.clear();redraw()};
