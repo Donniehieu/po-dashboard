@@ -1510,6 +1510,7 @@ tr.mrp{background:rgba(124,58,237,.06)}
   font-size: 13px;
 }
 .td-stage[open] > summary, .td-stage[open]>summary { margin-bottom: 6px; }
+details.td-pt { margin-left: 10px; }
 .td-grp {
   padding: 8px 0;
   border-bottom: 1px solid var(--line-subtle);
@@ -4852,13 +4853,17 @@ function tdRow(t,extra,showQ){
 function tdCount(){try{return tdCompute().f.q1.slice(0,tdTop()).length}catch(e){return 0}}
 const tdOpenMap=()=>store.get("qlcv:tdOpen")||{};
 function tdD(key,cls,sum,body,def){const o=tdOpenMap()[key],op=o===undefined?def:o;return `<details class="${cls}" data-tdd="${esc(key)}"${op?" open":""}><summary>${sum}</summary>${body}</details>`}
-/* ---- Việc hôm nay: 2 chế độ Hybrid (Hybrid limit danger = theo workflow · Hybrid Focus = chỉ nhóm Đơn hàng, phân loại như workflow) ---- */
+/* ---- Việc hôm nay: một tab, nút Hybrid Focus (tắt = hiển thị như workflow · bật = chỉ nhóm Đơn hàng, phân loại như workflow) ---- */
 const LATE_N=()=>Math.max(1,+store.get("qlcv:tdLate")||1); // PO chờ người khác trễ từ ngần này ngày thì nhảy lên 4 mục
 const tdUpTo=(t,x)=>{if(t.pay)return false;const sq=seqOf(t.sh,t.r),k=sq.indexOf(t.step);return k>=0&&k<=sq.indexOf(x)}; // PO từ đầu quy trình tới bước x (gồm x)
-function tdPayTag(ts){ // phân loại trả trước / trả sau của nhóm (theo cột Thanh toán trước của từng PO)
-  const a=ts.filter(t=>!t.pay&&t.sh.wf&&seqOf(t.sh,t.r).includes(t.step));if(!a.length)return "";
-  const p=a.filter(t=>t.pre).length,q=a.length-p;
-  return p&&q?`<span class="chip" style="--c:#0ea5e9" title="Nhóm có cả PO thanh toán trước và PO công nợ (trả sau)">💰 Trả trước ${p} · 🧾 Trả sau ${q}</span>`:p?`<span class="chip" style="--c:#0ea5e9" title="PO thanh toán trước khi nhận hàng">💰 Trả trước</span>`:`<span class="chip" style="--c:#16a34a" title="PO công nợ: nhận hàng rồi mới thanh toán">🧾 Trả sau</span>`;
+function tdNest(arr,pfx,rowf){ // trong một bước: NCC (tổng điểm cao lên trước) → kiểu thanh toán (tổng điểm cao lên trước) → PO (điểm cao lên trước)
+  const kind=t=>t.pay?"pay":(t.sh.wf&&seqOf(t.sh,t.r).includes(t.step))?(t.pre?"pre":"post"):"other";
+  const LB={pre:"💰 Trả trước",post:"🧾 Trả sau",pay:"💳 Phiếu thanh toán",other:"🗒 Việc khác"};
+  const sum=(a,f)=>a.reduce((x,t)=>x+f(t),0);
+  const by=(a,kf)=>{const m=new Map();a.forEach(t=>{const k=kf(t),o=m.get(k)||{k,ts:[]};o.ts.push(t);m.set(k,o)});return [...m.values()].map(o=>(o.sc=sum(o.ts,t=>t.score),o.ts.sort((x,y)=>y.score-x.score),o)).sort((x,y)=>y.sc-x.sc)};
+  return by(arr,t=>t.k).map(g=>{
+    const subs=by(g.ts,kind).map(o=>tdD("flow:pt:"+pfx+":"+g.k+":"+o.k,"td-grp td-pt",`<b>${LB[o.k]}</b> <span class="tag">${o.ts.length}</span> <span class="sub">${fmtBig(sum(o.ts,t=>t.amt))}</span>`,`<ul class="attn">${o.ts.map(t=>tdRow(t,rowf?rowf(t):"")).join("")}</ul>`,true)).join("");
+    return tdD("flow:ncc:"+pfx+":"+g.k,"td-grp",`<b>${esc(g.k)}</b> <span class="tag">${g.ts.length} PO</span> <span class="sub">${fmtBig(sum(g.ts,t=>t.amt))}</span>`,tdNccBar(g.ts)+subs,true)}).join("");
 }
 function renderToday(){
   const _v={x:scrollX,y:scrollY,h:$("#main").offsetHeight};
@@ -4869,9 +4874,9 @@ function renderToday0(){
   const d=tdCompute(),run=d.run,top=tdTop(),focus=store.get("qlcv:tdView")==="focus"; // Hybrid Focus
   const view="flow",FS=a=>focus?a.filter(t=>tdUpTo(t,"Chờ nhận hàng")):a,{q0,q1,q2,q3,q4,waiting}=Object.fromEntries(Object.entries(d.f).map(([k,v])=>[k,FS(v)])),hm=t=>new Date(t).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
   const cut=q1.slice(0,top),rest=q1.slice(top),remind=waiting.filter(t=>(t.pay?t.late:t.stuck)>=STUCK());
-  let html=`<div class="td-bar"><button class="btn td-tg ${focus?"":"on"}" data-tdmode="flow" title="Hybrid limit danger: làm theo workflow, đủ 4 mục, đang chờ người khác, phiếu thanh toán">⛓ Hybrid limit danger</button><button class="btn td-tg ${focus?"on":""}" data-tdmode="focus" title="Hybrid Focus: chỉ tập trung nhóm Đơn hàng (PO từ đầu quy trình tới Chờ nhận hàng), phân loại như workflow">✨ Hybrid Focus</button><span class="grow"></span><span class="sub" title="Việc đang chờ người khác sẽ tự nhảy lên 4 mục (🔔 cần đi nhắc) khi đứng yên hoặc trễ từ ngần này ngày">Chờ người khác → lên 4 mục khi đứng yên ≥ <input type="number" id="tdStuckN" min="1" max="60" value="${STUCK()}" style="width:52px"> ngày hoặc trễ ≥ <input type="number" id="tdLateN" min="1" max="60" value="${LATE_N()}" style="width:52px"> ngày</span><span class="sub">Việc “Làm ngay” hiện <select id="tdTop">${TD_TOPS.map(n=>`<option${n===top?" selected":""}>${n}</option>`).join("")}</select> · Xếp lần cuối ${hm(run.t)}, lần kế ${hm(tdSlot(Date.now(),true))}</span><button class="btn" id="tdOpenAll" title="Mở rộng tất cả các nhóm">▾ Mở tất cả</button><button class="btn" id="tdCloseAll" title="Thu gọn tất cả các nhóm">▸ Thu gọn tất cả</button><button class="btn" id="tdRerun" title="Bỏ các việc đã kéo tay và tính lại toàn bộ theo rule">🔄 Xếp lại ngay</button></div>`;
+  let html=`<div class="td-bar"><button class="btn td-tg ${focus?"on":""}" data-tdmode="${focus?"flow":"focus"}" title="Tắt: hiển thị như workflow (đủ 4 mục, đang chờ người khác, phiếu thanh toán). Bật: chỉ tập trung nhóm Đơn hàng (PO từ đầu quy trình tới Chờ nhận hàng), phân loại như workflow">✨ Hybrid Focus · ${focus?"đang bật":"đang tắt"}</button><span class="grow"></span><span class="sub" title="Việc đang chờ người khác sẽ tự nhảy lên 4 mục (🔔 cần đi nhắc) khi đứng yên hoặc trễ từ ngần này ngày">Chờ người khác → lên 4 mục khi đứng yên ≥ <input type="number" id="tdStuckN" min="1" max="60" value="${STUCK()}" style="width:52px"> ngày hoặc trễ ≥ <input type="number" id="tdLateN" min="1" max="60" value="${LATE_N()}" style="width:52px"> ngày</span><span class="sub">Việc “Làm ngay” hiện <select id="tdTop">${TD_TOPS.map(n=>`<option${n===top?" selected":""}>${n}</option>`).join("")}</select> · Xếp lần cuối ${hm(run.t)}, lần kế ${hm(tdSlot(Date.now(),true))}</span><button class="btn" id="tdOpenAll" title="Mở rộng tất cả các nhóm">▾ Mở tất cả</button><button class="btn" id="tdCloseAll" title="Thu gọn tất cả các nhóm">▸ Thu gọn tất cả</button><button class="btn" id="tdRerun" title="Bỏ các việc đã kéo tay và tính lại toàn bộ theo rule">🔄 Xếp lại ngay</button></div>`;
   {
-  html+=`<div class="sub" style="margin:0 0 10px">🎯 <b>${fmtD(TODAY)}</b> · ${focus?"Hybrid Focus: chỉ nhóm Đơn hàng (tới Chờ nhận hàng), phân loại như workflow":"Hybrid limit danger: theo workflow, xếp theo bước quy trình"} · kéo thả để chuyển mục · tự xếp lại lúc 8h, 13h, 20h hằng ngày</div>`+tdD("today:help","td-more","Cách tính và cách dùng",`<div class="note">${`cùng phân loại gấp / quan trọng, nhưng xếp theo quy trình: <b>quan trọng & gấp → gấp mà không quan trọng → quan trọng mà không gấp → không quan trọng, không gấp</b>. Trong mỗi nhóm: <b>trễ nhập hàng → chờ nhập hàng → chờ gửi NCC → chờ gửi duyệt PO → chờ báo giá → chờ KT xác nhận công nợ → chờ lập hóa đơn → chờ làm TT</b>; cùng bước thì trễ nhiều và điểm quan trọng cao lên trước. Việc đang chờ người khác chỉ vào các nhóm này khi đứng yên từ ${STUCK()} ngày hoặc trễ từ ${LATE_N()} ngày (🔔 cần đi nhắc; chỉnh hai số này ở thanh công cụ). Kéo thả (hoặc chọn ⇄) để chuyển mục. Hybrid Focus chỉ giữ nhóm Đơn hàng: PO từ đầu quy trình tới Chờ nhận hàng.`}</div>`,false);
+  html+=`<div class="sub" style="margin:0 0 10px">🎯 <b>${fmtD(TODAY)}</b> · ${focus?"Hybrid Focus bật: chỉ nhóm Đơn hàng (tới Chờ nhận hàng), phân loại như workflow":"Hybrid Focus tắt: hiển thị theo workflow, xếp theo bước quy trình"} · kéo thả để chuyển mục · tự xếp lại lúc 8h, 13h, 20h hằng ngày</div>`+tdD("today:help","td-more","Cách tính và cách dùng",`<div class="note">${`cùng phân loại gấp / quan trọng, nhưng xếp theo quy trình: <b>quan trọng & gấp → gấp mà không quan trọng → quan trọng mà không gấp → không quan trọng, không gấp</b>. Trong mỗi nhóm: <b>trễ nhập hàng → chờ nhập hàng → chờ gửi NCC → chờ gửi duyệt PO → chờ báo giá → chờ KT xác nhận công nợ → chờ lập hóa đơn → chờ làm TT</b>; trong mỗi bước: NCC có tổng điểm cao lên trước, rồi nhóm theo trả trước / trả sau, trong đó PO điểm cao lên trước. Việc đang chờ người khác chỉ vào các nhóm này khi đứng yên từ ${STUCK()} ngày hoặc trễ từ ${LATE_N()} ngày (🔔 cần đi nhắc; chỉnh hai số này ở thanh công cụ). Kéo thả (hoặc chọn ⇄) để chuyển mục. Hybrid Focus chỉ giữ nhóm Đơn hàng: PO từ đầu quy trình tới Chờ nhận hàng.`}</div>`,false);
   html+=`<div class="td-sum"><span class="chip go" data-tdjump="1" title="Đi tới mục Làm ngay" style="--c:var(--bad)">Làm ngay ${q1.length}</span><span class="chip go" data-tdjump="2" title="Đi tới mục Lên lịch" style="--c:var(--brand)">Lên lịch ${q2.length}</span><span class="chip go" data-tdjump="3" title="Đi tới mục Gộp theo NCC" style="--c:var(--warn)">Gộp theo NCC ${q3.length}</span><span class="chip go" data-tdjump="4" title="Đi tới mục Để sau" style="--c:#64748b">Để sau ${q4.length}</span><span class="chip go" data-tdjump="wait" title="Đi tới mục Đang chờ người khác" style="--c:#7c3aed">Đang chờ ${waiting.length}</span>${q0.length?`<span class="chip go" data-tdjump="0" title="Đi tới mục Để lượt sau" style="--c:#7c3aed">Hoãn ${q0.length}</span>`:""}</div>`;
   {const sg=[];state.sheets.forEach((sh,si)=>{if(sh.wf)sh.rows.forEach(r=>{if(sugDone(sh,r))sg.push({si,sh,r})})});
    if(sg.length)html+=`<div class="note" style="margin:0 0 14px;border-color:var(--ok)">💡 <b>${sg.length} PO thanh toán trước chờ bạn xác nhận Hoàn thành</b> (đã nhận hết hàng, đã xuất hóa đơn, đang ở Chờ KT xác nhận công nợ): ${sg.slice(0,6).map(x=>`<a href="#" data-po360="${esc(String(x.r.v[x.sh.title]))}">${esc(String(x.r.v[x.sh.title]))}</a>`).join(", ")}${sg.length>6?", …":""} <button class="btn" id="tdSugGo" data-si="${sg[0].si}">Mở danh sách xác nhận</button></div>`}
@@ -4879,16 +4884,14 @@ function renderToday0(){
   const list=(a,n,id)=>a.length?ul(a.slice(0,n))+(a.length>n?tdD(view+":more:"+id,"td-more",`… và ${a.length-n} việc nữa`,ul(a.slice(n)),false):""):`<div class="sub">Không có (kéo việc vào đây).</div>`;
   const card=(q,color,title,tag,desc,body)=>`<div class="card" data-tdq="${q}">`+tdD(view+":card:"+q,"td-g",`<span class="lvl"><i style="background:${color}"></i>${title}<span class="tag">${tag}</span></span>`,`<div class="sub" style="margin-bottom:8px">${desc}</div>${body}`,q===1)+`</div>`;
   const qs=[...q1].sort((x,y)=>y.score-x.score);
-  if(qs.length)html+=`<div class="card" style="margin-bottom:14px">`+tdD("today:top","td-g",`<span class="lvl"><i style="background:var(--bad)"></i>⭐ Top ${Math.min(top,qs.length)} cần làm ngay (theo điểm)<span class="tag">${qs.length}</span></span>`,`<div class="sub" style="margin-bottom:8px">Những việc điểm cao nhất, làm trước; bên dưới là toàn bộ việc xếp theo bước quy trình để làm hàng loạt.</div>`+ul(qs.slice(0,top)),true)+`</div>`;
   {
     const SEC=[[1,"① Quan trọng & gấp","NCC quan trọng, việc gấp"],[3,"② Gấp mà không quan trọng","nhắc lặp lại, xử lý theo workflow"],[2,"③ Quan trọng mà không gấp","đặt lịch trước khi thành gấp"],[4,"④ Không quan trọng, không gấp","không cần nhìn hàng ngày"]];
-    const QL={1:q1,2:q2,3:q3,4:q4};
+    const QL={1:qs,2:q2,3:q3,4:q4}; // mục ①: điểm cao lên trước (cắt Top N theo điểm)
     html+=`<div class="td-2x2">`;
     for(const [q,t1,t2] of SEC){
       const a=QL[q];let body=a.length?"":`<div class="sub">Không có (kéo việc vào đây).</div>`;
       const stg=(arr,pfx)=>{let o="";TD_STAGE.forEach((lb,i)=>{const b=arr.filter(t=>t.wr===i);if(!b.length)return; // mỗi trạng thái: mỗi NCC một khối
-        const nb=new Map();b.forEach(t=>{const g=nb.get(t.k)||{k:t.k,ts:[]};g.ts.push(t);nb.set(t.k,g)});
-        const body=[...nb.values()].map(g=>tdD(view+":ncc:"+pfx+":"+i+":"+g.k,"td-grp",`<b>${esc(g.k)}</b> <span class="tag">${g.ts.length} PO</span> <span class="sub">${fmtBig(g.ts.reduce((x,t)=>x+t.amt,0))}</span> ${tdPayTag(g.ts)}`,tdNccBar(g.ts)+ul(g.ts),true)).join("");
+        const body=tdNest(b,pfx+":"+i); // NCC → trả trước/trả sau → PO, điểm cao lên trước
         const bk=i===11?(view+":bulk:"+pfx):"";if(bk)tdBulk.set(bk,b.map(t=>t.key));
         o+=tdD(view+":st:"+pfx+":"+i,"td-stage",`<b>${lb}</b> <span class="tag">${b.length}</span>`+(bk?` <button class="btn sm" data-tdbulk="${esc(bk)}" title="Chuyển tất cả PO trong nhóm “Đã gửi UNC” này sang Chờ nhận hàng">➜ Chờ nhận hàng (đồng loạt)</button>`:""),body,true)});return o};
       if(q===1)body+=stg(a.slice(0,top),"1")+(a.length>top?tdD(view+":more:1","td-more",`Xếp hàng chờ (${a.length-top})`,stg(a.slice(top),"1r"),false):"");else body+=stg(a,String(q));
@@ -4902,11 +4905,12 @@ function renderToday0(){
   const grpBy=(arr,keyf)=>{const by=new Map();arr.forEach(t=>{const k=keyf(t),o=by.get(k)||[];o.push(t);by.set(k,o)});return by};
   html+=`<div class="td-2c"><div class="card td-snooze" data-tdq="0"><div class="lvl"><i style="background:#7c3aed"></i>💤 Để lượt sau<span class="tag">${q0.length}</span></div><div class="sub" style="margin-bottom:8px">Kéo việc vào đây để tạm ẩn; tới lần xếp lại kế tiếp (${hm(tdSlot(Date.now(),true))}) việc tự quay về mục theo rule.</div>`
     +(q0.length?[...grpBy(q0,stepKey)].sort((x,y)=>stepOrd(x[1][0])-stepOrd(y[1][0])).map(([k,a])=>tdD(view+":s0:"+k,"td-wg",`<b>${esc(k)}</b> <span class="tag">${a.length}</span>`,ul(a),false)).join(""):`<div class="sub">Không có (kéo việc vào đây).</div>`)+`</div>`;
-  html+=`<div class="card"><details class="td-g" data-tdd="today:wait"${tdOpenMap()["today:wait"]?" open":""}><summary><span class="lvl">⏳ Đang chờ người khác <span class="tag">${waiting.length}</span></span></summary><div class="sub" style="margin-bottom:8px">Chờ NCC, người duyệt, kế toán hoặc hàng về và chưa trễ — không phải việc của bạn hôm nay. Khi trễ hoặc đứng yên từ ${STUCK()} ngày sẽ nhảy lên 4 mục ở trên.</div>`;
+  html+=`<div class="card"><details class="td-g" data-tdd="today:wait"${tdOpenMap()["today:wait"]?" open":""}><summary><span class="lvl">⏳ Đang chờ người khác <span class="tag">${waiting.length}</span></span></summary><div class="sub" style="margin-bottom:8px">Chờ NCC, người duyệt, kế toán hoặc hàng về và chưa trễ — không phải việc của bạn hôm nay. Khi đứng yên từ ${STUCK()} ngày hoặc trễ từ ${LATE_N()} ngày sẽ nhảy lên 4 mục ở trên.</div>`;
   if(!waiting.length)html+=`<div class="sub">Không có.</div>`;
   else{
     const by=new Map();waiting.forEach(t=>{const k=t.pay?"Phiếu thanh toán · kế toán":t.step+" · "+(TD_WHO[t.step]||"");const o=by.get(k)||[];o.push(t);by.set(k,o)});
-    html+=[...by].map(([k,a])=>{const rm=a.filter(t=>(t.pay?t.late:t.stuck)>=STUCK());return tdD(view+":wg:"+k,"td-wg",`<b>${esc(k)}</b> <span class="tag">${a.length}</span> ${tdPayTag(a)}${rm.length?` <span class="chip" style="--c:var(--bad)">cần nhắc ${rm.length}</span>`:""}`,`<ul class="attn">${a.map(t=>{const age=t.pay?t.late:t.stuck;return tdRow(t,age>=STUCK()?` · <span style="color:var(--bad)">⏱ chờ ${age} ngày, cần nhắc</span>`:"")}).join("")}</ul>`,rm.length>0)}).join("");
+    const rowf=t=>{const age=t.pay?t.late:t.stuck;return age>=STUCK()?` · <span style="color:var(--bad)">⏱ chờ ${age} ngày, cần nhắc</span>`:""};
+    html+=[...by].sort((x,y)=>x[1][0].wr-y[1][0].wr).map(([k,a])=>{const rm=a.filter(t=>(t.pay?t.late:t.stuck)>=STUCK());return tdD(view+":wg:"+k,"td-wg",`<b>${esc(k)}</b> <span class="tag">${a.length}</span>${rm.length?` <span class="chip" style="--c:var(--bad)">cần nhắc ${rm.length}</span>`:""}`,a.every(t=>t.pay)?`<ul class="attn">${[...a].sort((x,y)=>y.score-x.score).map(t=>tdRow(t,rowf(t))).join("")}</ul>`:tdNest(a,"w:"+k,rowf),rm.length>0)}).join("");
   }
   html+=`</details></div></div>`;
   if(!focus)html+=`<div class="card" style="margin-top:14px">`+tdD("today:insight","td-g",`<span class="lvl">📊 Phân tích: hàng việc theo workflow · đơn quá hạn kẹt ở đâu · việc theo trạng thái</span>`,tdInsights(),false)+`</div>`;
@@ -4917,7 +4921,7 @@ function renderToday0(){
   tdInsightsBind(m);
   m.querySelectorAll("[data-tdjump]").forEach(b=>b.onclick=()=>{ // bấm số lượng -> cuộn tới đúng mục, mở nếu đang thu gọn
     const k=b.dataset.tdjump,el=k==="wait"?m.querySelector('details[data-tdd="today:wait"]'):m.querySelector(`.card[data-tdq="${k}"]`);
-    if(!el){toast("Mục này đang ẩn trong Hybrid Focus. Chuyển sang “Hybrid limit danger” để xem.",true);return}
+    if(!el){toast("Mục này đang ẩn trong Hybrid Focus. Tắt Hybrid Focus để xem.",true);return}
     const d=el.tagName==="DETAILS"?el:el.querySelector("details");if(d&&!d.open)d.open=true;
     const box=el.closest(".card")||el;box.scrollIntoView({behavior:"smooth",block:"start"});box.classList.remove("tdflash");void box.offsetWidth;box.classList.add("tdflash");
   });
