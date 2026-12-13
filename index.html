@@ -6691,8 +6691,9 @@ async function openFinRep(){
     {id:"nhap",t:"Chờ gửi Phiếu thanh toán cho TP duyệt",ic:"📝",st:"Nháp",from:x=>x.req,days:1,xh:"",act:"",tt:"",nomsg:1},
     {id:"tp",t:"Nhắc trưởng phòng duyệt",ic:"👤",st:"Chờ phê duyệt",from:x=>x.req,days:1,xh:"Anh/chị TP ơi,",act:"nhờ anh/chị duyệt giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"},
     {id:"ktt",t:"Nhắc kế toán trưởng duyệt",ic:"✍",st:"KTT duyệt",from:x=>x.tp,days:2,xh:"Anh/chị KTT ơi,",act:"nhờ anh/chị duyệt giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"},
-    {id:"chuagui",t:"Nhắc KTNH gửi ĐNTT cho Phòng TC",ic:"📤",st:"Chờ thanh toán",tick:0,from:x=>x.ktt,days:0,xh:"",act:"Cần gửi đề nghị thanh toán cho Phòng TC các phiếu",tt:"(tổng {tong} đ, KTT duyệt lâu nhất {ngay} ngày),"},
+    {id:"chuagui",t:"Nhắc KTNH (KTT Tập đoàn) gửi ĐNTT cho Phòng TC",ic:"📤",st:"Chờ thanh toán",tick:0,from:x=>x.ktt,days:0,xh:"",act:"Cần gửi đề nghị thanh toán cho Phòng TC các phiếu",tt:"(tổng {tong} đ, KTT duyệt lâu nhất {ngay} ngày),"},
     {id:"tc",t:"Nhắc Phòng TC thanh toán (đã nhận ĐNTT)",ic:"💵",st:"Chờ thanh toán",tick:1,from:x=>x.tk,days:3,xh:"Phòng TC ơi,",act:"nhờ bên mình thanh toán giúp em các phiếu",tt:"(tổng {tong} đ, đã nhận ĐNTT lâu nhất {ngay} ngày),"},
+    {id:"next",t:"Nhắc Phòng TC nhấn nút Next (đã có trong tab Chuyển tiền, Odoo vẫn Chờ thanh toán)",ic:"⏭",ct:true,days:0,xh:"Phòng TC ơi,",act:"các phiếu dưới đây đã chuyển tiền rồi, nhờ bên mình bấm Next trên Odoo giúp em các phiếu",tt:"(tổng {tong} đ, đã chuyển tiền lâu nhất {ngay} ngày),"},
     {id:"ktnh",t:"Nhắc KTNH xác nhận đã thanh toán",ic:"🏦",st:"KTNH xác nhận",from:x=>x.kn,days:2,xh:"KTNH ơi,",act:"nhờ bên mình xác nhận giúp em các phiếu",tt:"(tổng {tong} đ, lâu nhất {ngay} ngày),"},
     {id:"unc",t:"Nhắc lấy UNC (PO đang Chờ gửi UNC, PAY đã có trong tab Chuyển tiền)",ic:"🧾",unc:true,days:0,xh:"Em ơi,",act:"gửi giúp anh UNC các phiếu",tt:"(tổng {tong} đ, đã chuyển tiền lâu nhất {ngay} ngày),"}];
   const remCfg=()=>{const c=store.get(REM_KEY)||{};c.end=c.end==null?"Em cảm ơn.":c.end;c.g=c.g||{};c.sent=c.sent||{};return c};
@@ -6772,19 +6773,25 @@ async function openFinRep(){
           if(c.sent[nn]&&!remShowSent)continue; // đã tick “đã gửi UNC” thì không nhắc nữa
           if(d>=n)L.push({x,nn,d,dt,ts:mm?Date.UTC(+mm[3]<100?2000+ +mm[3]:+mm[3],+mm[2]-1,+mm[1]):0})}
         g.noCt=!um;
+      }else if(g.ct){ // phiếu Odoo còn “Chờ thanh toán” nhưng số PAY đã có trong bảng Chuyển tiền: nhắc Phòng TC bấm Next
+        const um=ctUncMap();
+        if(um)for(const x of R){if(x.st!=="Chờ thanh toán")continue;const nn=payNums(x.no)[0],h=nn&&um.get(nn);if(!h)continue;
+          const dt=h[0].date||"",mm=/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(dt),ts=mm?Date.UTC(+mm[3]<100?2000+ +mm[3]:+mm[3],+mm[2]-1,+mm[1]):0,d=ts?Math.max(0,Math.round((td-ts)/864e5)):0;
+          if(d>=n)L.push({x,nn,d,dt,ts})}
+        g.noCt=!um;
       }else
       for(const x of R){if(x.st!==g.st)continue;if(g.tick===1&&x.tk==null)continue;if(g.tick===0&&x.tk!=null)continue;
         const f=g.from(x),d=f==null?0:Math.max(0,Math.round((td-f)/864e5));if(d>=n)L.push({x,d})}
       L.forEach(o=>o.pre=remPre(o.x));
       L.sort((a,b)=>b.pre-a.pre||b.d-a.d); // mặc định: NCC thanh toán trước lên đầu, rồi số ngày trễ nhiều nhất
       const rs=remSort[g.id]||(remSort[g.id]={k:"",dir:1});
-      L=sortBy(L,{no:o=>o.x.no||o.x.id,ncc:o=>o.x.ncc,amt:o=>o.x.amt,code:o=>o.x.code||"",req:o=>o.x.req||0,last:o=>g.id==="tp"?(o.x.req||0):g.unc?o.ts:o.d},rs);
+      L=sortBy(L,{no:o=>o.x.no||o.x.id,ncc:o=>o.x.ncc,amt:o=>o.x.amt,code:o=>o.x.code||"",req:o=>o.x.req||0,last:o=>g.id==="tp"?(o.x.req||0):(g.unc||g.ct)?o.ts:o.d},rs);
       const sum=L.reduce((a,o)=>a+o.x.amt,0),mx=L.reduce((a,o)=>Math.max(a,o.d),0),box=m.querySelector("#fRem");
       box.querySelector("#rc-"+g.id).textContent=L.length+" phiếu";
-      box.querySelector("#rs-"+g.id).textContent=g.unc&&g.noCt?"chưa có dữ liệu bảng Chuyển tiền (mở tab Chuyển tiền để tải)":L.length?`tổng ${fmtN(sum)} đ · lâu nhất ${mx} ngày`:"không có phiếu đạt ngưỡng";
+      box.querySelector("#rs-"+g.id).textContent=(g.unc||g.ct)&&g.noCt?"chưa có dữ liệu bảng Chuyển tiền (mở tab Chuyển tiền để tải)":L.length?`tổng ${fmtN(sum)} đ · lâu nhất ${mx} ngày`:"không có phiếu đạt ngưỡng";
       const tt=String(remVal(c,g,"tt")).replace(/\{n\}/g,L.length).replace(/\{tong\}/g,fmtN(sum)).replace(/\{ngay\}/g,mx);
       box.querySelector("#rm-"+g.id).textContent=L.length&&!g.nomsg?[remVal(c,g,"xh"),remVal(c,g,"act"),L.map(o=>o.x.no||o.x.id).join(", "),tt,c.end].map(v=>String(v||"").trim()).filter(Boolean).join(" "):"";
-      const head=["Số PAY","Người thụ hưởng","Số tiền","Nguồn TT",...(g.unc?["Ngày làm DNTT"]:[]),(g.id==="tp"||g.id==="nhap")?"Ngày làm đề nghị":g.unc?"Ngày chuyển tiền":"Số ngày trễ"],rows=L.map(o=>[o.x.no||String(o.x.id),o.x.ncc,fmtN(o.x.amt),o.x.code||"",...(g.unc?[dd(o.x.req)]:[]),(g.id==="tp"||g.id==="nhap")?dd(o.x.req):g.unc?(o.dt||"")+" ("+o.d+" ngày)":o.d+" ngày"]);
+      const head=["Số PAY","Người thụ hưởng","Số tiền","Nguồn TT",...(g.unc?["Ngày làm DNTT"]:[]),(g.id==="tp"||g.id==="nhap")?"Ngày làm đề nghị":(g.unc||g.ct)?"Ngày chuyển tiền":"Số ngày trễ"],rows=L.map(o=>[o.x.no||String(o.x.id),o.x.ncc,fmtN(o.x.amt),o.x.code||"",...(g.unc?[dd(o.x.req)]:[]),(g.id==="tp"||g.id==="nhap")?dd(o.x.req):(g.unc||g.ct)?(o.dt||"")+" ("+o.d+" ngày)":o.d+" ngày"]);
       remData[g.id]={head,rows};
       box.querySelector("#rt-"+g.id).innerHTML=L.length?`<thead><tr>${head.map((h,i)=>`<th data-sk="${(g.unc?["no","ncc","amt","code","req","last"]:["no","ncc","amt","code","last"])[i]}">${esc(h)}</th>`).join("")}${g.unc?"<th>Đã gửi UNC</th>":""}</tr></thead><tbody>`+L.map((o,i)=>`<tr${g.unc&&c.sent[o.nn]?' style="opacity:.55"':""}><td><a href="${FIN_LINK}${esc(o.x.id)}" target="_blank" rel="noopener">${esc(o.x.no||o.x.id)}</a></td>${rows[i].slice(1).map((v,j)=>`<td${j===1?' style="text-align:right"':""}>${esc(v)}</td>`).join("")}${g.unc?`<td style="text-align:center"><input type="checkbox" data-sent="${esc(o.nn)}" ${c.sent[o.nn]?"checked":""} ${viewOnly()?"disabled":""} title="Tick khi đã gửi UNC: phiếu sẽ không còn hiện trong bảng nhắc"></td>`:""}</tr>`).join("")+`</tbody>`:"";
       if(L.length)sortHead(box.querySelector("#rt-"+g.id),rs,remFill);
