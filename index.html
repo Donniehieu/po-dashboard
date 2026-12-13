@@ -4856,14 +4856,14 @@ function tdD(key,cls,sum,body,def){const o=tdOpenMap()[key],op=o===undefined?def
 /* ---- Việc hôm nay: một tab, nút Hybrid Focus (tắt = hiển thị như workflow · bật = chỉ nhóm Đơn hàng, phân loại như workflow) ---- */
 const LATE_N=()=>Math.max(1,+store.get("qlcv:tdLate")||1); // PO chờ người khác trễ từ ngần này ngày thì nhảy lên 4 mục
 const tdUpTo=(t,x)=>{if(t.pay)return false;const sq=seqOf(t.sh,t.r),k=sq.indexOf(t.step);return k>=0&&k<=sq.indexOf(x)}; // PO từ đầu quy trình tới bước x (gồm x)
-function tdNest(arr,pfx,rowf){ // trong một bước: NCC (tổng điểm cao lên trước) → kiểu thanh toán (tổng điểm cao lên trước) → PO (điểm cao lên trước)
+function tdNest(arr,pfx,rowf){ // trong một bước: kiểu thanh toán (trả trước lên trước, rồi trả sau) → NCC (tổng điểm cao lên trước) → PO (điểm cao lên trước)
   const kind=t=>t.pay?"pay":(t.sh.wf&&seqOf(t.sh,t.r).includes(t.step))?(t.pre?"pre":"post"):"other";
-  const LB={pre:"💰 Trả trước",post:"🧾 Trả sau",pay:"💳 Phiếu thanh toán",other:"🗒 Việc khác"};
+  const LB={pre:"💰 Trả trước",post:"🧾 Trả sau",pay:"💳 Phiếu thanh toán",other:"🗒 Việc khác"},ORD=["pre","post","pay","other"];
   const sum=(a,f)=>a.reduce((x,t)=>x+f(t),0);
-  const by=(a,kf)=>{const m=new Map();a.forEach(t=>{const k=kf(t),o=m.get(k)||{k,ts:[]};o.ts.push(t);m.set(k,o)});return [...m.values()].map(o=>(o.sc=sum(o.ts,t=>t.score),o.ts.sort((x,y)=>y.score-x.score),o)).sort((x,y)=>y.sc-x.sc)};
-  return by(arr,t=>t.k).map(g=>{
-    const subs=by(g.ts,kind).map(o=>tdD("flow:pt:"+pfx+":"+g.k+":"+o.k,"td-grp td-pt",`<b>${LB[o.k]}</b> <span class="tag">${o.ts.length}</span> <span class="sub">${fmtBig(sum(o.ts,t=>t.amt))}</span>`,`<ul class="attn">${o.ts.map(t=>tdRow(t,rowf?rowf(t):"")).join("")}</ul>`,true)).join("");
-    return tdD("flow:ncc:"+pfx+":"+g.k,"td-grp",`<b>${esc(g.k)}</b> <span class="tag">${g.ts.length} PO</span> <span class="sub">${fmtBig(sum(g.ts,t=>t.amt))}</span>`,tdNccBar(g.ts)+subs,true)}).join("");
+  const by=(a,kf)=>{const m=new Map();a.forEach(t=>{const k=kf(t),o=m.get(k)||{k,ts:[]};o.ts.push(t);m.set(k,o)});return [...m.values()].map(o=>(o.sc=sum(o.ts,t=>t.score),o.ts.sort((x,y)=>y.score-x.score),o))};
+  return by(arr,kind).sort((x,y)=>ORD.indexOf(x.k)-ORD.indexOf(y.k)).map(o=>{
+    const nccs=by(o.ts,t=>t.k).sort((x,y)=>y.sc-x.sc).map(g=>tdD("flow:ncc:"+pfx+":"+o.k+":"+g.k,"td-grp",`<b>${esc(g.k)}</b> <span class="tag">${g.ts.length} PO</span> <span class="sub">${fmtBig(sum(g.ts,t=>t.amt))}</span>`,tdNccBar(g.ts)+`<ul class="attn">${g.ts.map(t=>tdRow(t,rowf?rowf(t):"")).join("")}</ul>`,true)).join("");
+    return tdD("flow:pt:"+pfx+":"+o.k,"td-grp td-pt",`<b>${LB[o.k]}</b> <span class="tag">${o.ts.length} PO</span> <span class="sub">${fmtBig(sum(o.ts,t=>t.amt))}</span>`,nccs,true)}).join("");
 }
 function renderToday(){
   const _v={x:scrollX,y:scrollY,h:$("#main").offsetHeight};
