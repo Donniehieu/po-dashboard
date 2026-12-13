@@ -2202,11 +2202,11 @@ body.rzing, body.rzing * { cursor: col-resize !important; user-select: none !imp
 <dialog id="dlg">
   <h3>Kết nối GitHub</h3>
   <p class="sub">Dashboard đọc/ghi file Excel nằm trong repo dữ liệu <b>riêng tư</b> của bạn. Mã truy cập chỉ lưu trong trình duyệt này.</p>
-  <label>Tài khoản / tổ chức</label><input id="ghOwner" placeholder="Donniehieu">
-  <label>Tên repo dữ liệu (riêng tư)</label><input id="ghRepo" placeholder="po-data">
-  <label>Đường dẫn file Excel trong repo</label><input id="ghPath" placeholder="data/PO-data.xlsx">
-  <label>Nhánh</label><input id="ghBranch" placeholder="main">
-  <label>Mã truy cập (fine-grained token: Contents + Actions = Read &amp; write, chỉ cho repo dữ liệu)</label><input id="ghToken" type="password" name="x-ghToken" placeholder="github_pat_…" autocomplete="new-password">
+  <label>Tài khoản / tổ chức</label><input id="ghOwner" placeholder="Donniehieu" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <label>Tên repo dữ liệu (riêng tư)</label><input id="ghRepo" placeholder="po-data" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <label>Đường dẫn file Excel trong repo</label><input id="ghPath" placeholder="data/PO-data.xlsx" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <label>Nhánh</label><input id="ghBranch" placeholder="main" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <label>Mã truy cập (fine-grained token: Contents + Actions = Read &amp; write, chỉ cho repo dữ liệu)</label><input id="ghToken" type="password" name="x-ghToken" placeholder="github_pat_…" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
   <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn primary" id="ghSave">Lưu &amp; tải dữ liệu</button><button class="btn" id="ghForget">Xoá mã truy cập</button><button class="btn" id="ghClose">Đóng</button></div>
 </dialog>
 <dialog id="dlgDel">
