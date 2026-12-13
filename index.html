@@ -1007,6 +1007,7 @@ td.num {
   white-space: nowrap;
   font-weight: 500;
 }
+td.txt.ml { white-space: normal; text-align: left; }
 td.txt {
   max-width: 340px;
   overflow: hidden;
@@ -1694,6 +1695,7 @@ table.duett tr[data-duet] td[colspan] { text-align: left !important; }
 table.suptb th, table.suptb td { text-align: center !important; vertical-align: middle !important; }
 table.suptb th:first-child, table.suptb td:first-child { text-align: left !important; }
 table.suptb th:nth-child(8), table.suptb td:nth-child(8) { text-align: right !important; }
+table.suptb th:nth-child(10), table.suptb td:nth-child(10) { text-align: left !important; }
 /* bảng dữ liệu chính: giữ giữa/middle, riêng cột tên công ty trái, số tiền phải */
 #tbl table th, #tbl table td { text-align: center; vertical-align: middle; }
 #tbl table td.num { text-align: center; }
@@ -2669,6 +2671,7 @@ function wfDerive(sh,r){
   return "Chờ báo giá";
 }
 /* Số ngày làm việc (T2-T6) đã qua kể từ hạn; hạn rơi vào T7/CN thì tính từ thứ Hai kế tiếp */
+function bdBetween(due,end){let d=sod(due);while(d.getDay()===0||d.getDay()===6)d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);const e=sod(end);let n=0;while(d<e){d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);if(d.getDay()!==0&&d.getDay()!==6)n++}return n}
 function bdLate(due){let d=sod(due);while(d.getDay()===0||d.getDay()===6)d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);let n=0;while(d<TODAY){d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);if(d.getDay()!==0&&d.getDay()!==6)n++}return n}
 function payUrl(sh,r){const id=r.v[sh.payId],cid=r.v[sh.payCid];if(id==null||id==="")return null;return new URL(ODOO_LIST()).origin+"/odoo/vendor-payments/"+id+(cid?"?cids="+cid:"")}
 const olLink=(sh,i,r,inner)=>sh.pay?`<a class="ol" href="#" data-pay="${i}|${r.n}" title="Mở phiếu thanh toán trên Odoo">${inner}</a>`:`<a class="ol" href="#" data-code="${esc(r.v[sh.title])}" title="Mở Odoo để tìm đơn này">${inner}</a>`;
@@ -2836,7 +2839,7 @@ function analyze(raw){
   if(isPaySheet){ // tab Phiếu thanh toán: quá hạn = chưa thanh toán và đã qua >=1 ngày làm việc (T2-T6) kể từ ngày lập
     const f=re=>{const c=cols.find(c=>re.test(c.name.trim()));return c?c.idx:null};
     sh.pay=true;sh.payId=payId;sh.payCid=payCid;sh.payStIdx=f(/^trạng thái tt$/i);sh.payNoteIdx=f(/^nhắc kt thanh toán$/i);sh.payMemoIdx=f(/^diễn giải$/i);
-    sh.dueIdx=f(/^hạn thanh toán$/i);sh.sub=f(/^nhà cung cấp$/i);sh.title=f(/^số pay$/i)??sh.title;sh.payPoIdx=f(/^po liên quan$/i);sh.payCurIdx=f(/^số chứng từ hiện tại$/i);sh.payCoIdx=f(/^công ty$/i);sh.payOdooIdx=f(/^trạng thái odoo$/i);sh.ghiIdx=f(/^ghi chú$/i);sh.progIdx=null;sh.blockIdx=sh.payStIdx;
+    sh.dueIdx=f(/^hạn thanh toán$/i);sh.sub=f(/^nhà cung cấp$/i);sh.title=f(/^số pay$/i)??sh.title;sh.payPoIdx=f(/^po liên quan$/i);sh.payCurIdx=f(/^số chứng từ hiện tại$/i);sh.payCoIdx=f(/^công ty$/i);sh.payOdooIdx=f(/^trạng thái odoo$/i);sh.ghiIdx=f(/^ghi chú$/i);sh.payDateIdx=f(/^ngày thanh toán$/i);sh.payLateIdx=f(/^số ngày (làm việc trễ|quá hạn)$/i);sh.payCreIdx=f(/^ngày lập$/i);sh.progIdx=null;sh.blockIdx=sh.payStIdx;
     const m=cols.find(c=>/^số tiền$/i.test(c.name.trim()));if(m)sh.money=m;
     sh.checklist=false;
     const sc=cols.find(c=>c.idx===sh.payStIdx);if(sc){sc.type="cat";sc.distinct=Math.max(sc.distinct,2);if(!sh.cat.includes(sc))sh.cat.push(sc);sh.progIdx=sc.idx} // Cột tiến độ mặc định = Trạng thái thanh toán
@@ -2878,8 +2881,15 @@ function setStatus(sh){
   for(const r of sh.rows){
     r.st=null;r.done=null;
     if(sh.pay){
-      r.autoPaid=false; // Ghi chú có cụm “Đã thanh toán” mà phiếu còn “Chưa thanh toán” -> coi như đã thanh toán (chỉ trong dashboard, không ghi ngược vào ô trạng thái)
-      if(sh.ghiIdx!=null&&wfn(r.v[sh.payStIdx])==="chưa thanh toán"&&/đã thanh toán/.test(wfn(r.v[sh.ghiIdx]))){r.v[sh.payStIdx]="Đã thanh toán";r.autoPaid=true}
+      r.autoPaid=false; // Trạng thái TT = Đã thanh toán khi: Ghi chú có “Đã có UNC” / “Đã thanh toán”, hoặc Odoo đã ở “Đã thanh toán” (chỉ trong dashboard, không ghi ngược vào ô trạng thái)
+      {const g=sh.ghiIdx!=null?String(r.v[sh.ghiIdx]??""):"",od=sh.payOdooIdx!=null?wfn(r.v[sh.payOdooIdx]):"";
+       if(wfn(r.v[sh.payStIdx])==="chưa thanh toán"&&(/đã có unc|đã thanh toán/.test(wfn(g))||od==="đã thanh toán")){r.v[sh.payStIdx]="Đã thanh toán";r.autoPaid=true}
+       // Ngày thanh toán = ngày trong “Đã có UNC (dd/mm/yyyy …)”; Số ngày quá hạn = ngày làm việc từ ngày lập đến ngày thanh toán đó
+       if(wfn(r.v[sh.payStIdx])==="đã thanh toán"){const um=g.match(/đã có unc[^)]*?(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+         if(um){const ud=new Date(+um[3],+um[2]-1,+um[1]);
+           if(sh.payDateIdx!=null)r.v[sh.payDateIdx]=ud;
+           const cr=sh.payCreIdx!=null?r.v[sh.payCreIdx]:null;
+           if(sh.payLateIdx!=null&&cr instanceof Date)r.v[sh.payLateIdx]=bdBetween(cr,ud)}}}
       const s=wfn(r.v[sh.payStIdx]);r.done=s==="đã thanh toán"||s==="đã hủy"||s.startsWith("⚠ không còn");
       const d0=dueOf(sh,r);
       if(!r.done&&d0 instanceof Date&&bdLate(d0)>=1)r.st="overdue";
@@ -4946,11 +4956,6 @@ function renderToday0(){
     html+=[...by].map(([k,a])=>{const rm=a.filter(t=>(t.pay?t.late:t.stuck)>=STUCK());return tdD(view+":wg:"+k,"td-wg",`<b>${esc(k)}</b> <span class="tag">${a.length}</span>${rm.length?` <span class="chip" style="--c:var(--bad)">cần nhắc ${rm.length}</span>`:""}`,`<ul class="attn">${a.map(t=>{const age=t.pay?t.late:t.stuck;return tdRow(t,age>=STUCK()?` · <span style="color:var(--bad)">⏱ chờ ${age} ngày, cần nhắc</span>`:"")}).join("")}</ul>`,rm.length>0)}).join("");
   }
   html+=`</details></div></div>`;
-  // NCC quan trọng
-  const ik=new Map();d.tasks.forEach(t=>{if(!ik.has(t.k))ik.set(t.k,d.impOf(t.k))});
-  const il=[...ik].map(([k,v])=>({k,...v,n:d.tasks.filter(t=>t.k===k).length})).sort((a,b)=>(b.on-a.on)||b.n-a.n);
-  html+=`<div class="card" style="margin-top:14px"><details class="td-g" data-tdd="today:ncc"${tdOpenMap()["today:ncc"]?" open":""}><summary><span class="lvl">📌 NCC quan trọng <span class="tag">${il.filter(x=>x.on).length}/${il.length}</span></span></summary><div class="sub" style="margin-bottom:8px">App tự đoán: NCC phân loại “Đơn hàng” đang có PO chạy, hoặc có PO hàng về trễ. Đây là <b>ước đoán chưa kiểm chứng</b> — bạn chỉ cần ghim/bỏ ghim vài NCC lệch. Ghim có hiệu lực từ lần xếp lại kế tiếp. Lưu trên trình duyệt này.</div><div class="scroll-x"><table class="mini"><thead><tr><th>NCC</th><th>Phân loại</th><th style="text-align:right">Việc mở</th><th>Quan trọng?</th><th>Lý do</th><th></th></tr></thead><tbody>`+
-    il.slice(0,40).map(x=>`<tr><td>${esc(x.k)}</td><td>${esc(x.cls||"—")}</td><td class="num">${x.n}</td><td>${x.on?`<span class="chip" style="--c:var(--bad)">Quan trọng</span>`:`<span class="chip" style="--c:#64748b">Thường</span>`}</td><td class="sub">${esc(x.why||"—")}</td><td><button class="btn" data-tdpin="${esc(x.k)}|${x.on?-1:1}">${x.on?"Bỏ quan trọng":"Ghim quan trọng"}</button>${x.pin?` <button class="btn" data-tdpin="${esc(x.k)}|0">Về tự động</button>`:""}</td></tr>`).join("")+`</tbody></table></div></details></div>`;
   html+=`<div class="card" style="margin-top:14px">`+tdD("today:insight","td-g",`<span class="lvl">📊 Phân tích: hàng việc theo workflow · đơn quá hạn kẹt ở đâu · việc theo trạng thái</span>`,tdInsights(),false)+`</div>`;
   }else html+=`<div class="note" style="margin-top:14px">🎯 <b>Chế độ tập trung</b>: đang ẩn Lên lịch ${q2.length}, Để sau ${q4.length}, Đang chờ người khác ${waiting.length}, hoãn ${q0.length}, NCC quan trọng và phân tích. Bấm “🎯 Tập trung” để hiện lại.</div>`;
   }
@@ -4966,7 +4971,6 @@ function renderToday0(){
   if($("#tdSugGo"))$("#tdSugGo").onclick=e=>goSheet(+e.target.dataset.si,{queue:"sugdone"});
   m.querySelectorAll("a[data-po360]:not(.td-360)").forEach(a=>a.onclick=ev=>{ev.preventDefault();state.po360=a.dataset.po360;state.active="po360";renderTabs();render();scrollTo(0,0)});
   m.querySelectorAll("[data-tdgo]").forEach(e=>e.onclick=ev=>{if(ev.target.closest("a.td-360")){ev.preventDefault();state.po360=ev.target.closest("a.td-360").dataset.po360;state.active="po360";renderTabs();render();scrollTo(0,0);return}if(ev.target.closest("a.ol,select,button"))return;ev.preventDefault();goSheet(+e.dataset.tdgo,{search:String(e.dataset.q).toLowerCase()})});
-  m.querySelectorAll("[data-tdpin]").forEach(b=>b.onclick=()=>{const [k,v]=b.dataset.tdpin.split("|"),pp=tdPins();if(+v===0){delete pp[k];tdLearnReset(k)}else pp[k]=+v;store.set("qlcv:impPin",pp);bump();renderToday()});
   m.querySelectorAll("[data-tdview]").forEach(b=>b.onclick=()=>{store.set("qlcv:tdView",b.dataset.tdview);renderToday()});
   if($("#tdTop"))$("#tdTop").onchange=e=>{store.set("qlcv:tdTop",+e.target.value);renderToday()};
   const dets=()=>[...m.querySelectorAll("details[data-tdd]")];
@@ -6057,7 +6061,9 @@ function renderTable(sh,fr){
       if(v!=null&&sh.checklist&&typeof v==="string"&&(/^tham chiếu$/i.test(c.name.trim())||c.idx===sh.title))cell=refCell(String(v),/^in giấy/.test(norm(r.v[sh.title]))); // Tên việc + Tham chiếu: PAY mở Odoo, PO / NCC nhảy sang PO 360°
       if(v!=null&&c.idx===sh.title&&/mã đơn|số po|^po$/i.test(c.name))cell=`<a class="ol" href="#" data-code="${esc(v)}" title="Mở Odoo để tìm đơn này">${cell}</a>`+(sh.wf?" "+mrpBadge(v,r.done):"");
       if(v!=null&&sh.wf&&/^nhà cung cấp$/i.test(c.name))cell=`<a class="sl" href="#" data-sup="${c.idx}" data-v="${esc(v)}" title="Bấm để lọc các PO của nhà cung cấp này">${cell}</a>`;
-      const cls=(typeof v==="number"?"num":(c.type==="text"?"txt":""))+" "+colAl(sh,c);
+      const ml=typeof v==="string"&&v.includes(" • ")&&c.idx===sh.ghiIdx; // ghi chú nhiều mục nối bằng “ • ”: mỗi mục một dòng
+      if(ml)cell=v.split(" • ").map(x=>esc(x.trim())).filter(Boolean).join("<br>");
+      const cls=(typeof v==="number"?"num":(c.type==="text"?"txt":""))+" "+colAl(sh,c)+(ml?" ml":"");
       const edited=state.pending.has(pkey(si,r.n,c.idx));
       h+=`<td class="${cls} ${edited?"ed":""} ${c.idx===sh.title||c.idx===sh.sub?"wide":""}" data-l="${esc(colLabel(c))}" data-r="${r.n}" data-c="${c.idx}" ${c.type==="text"&&v?`title="${esc(v)}"`:""}>${cell}</td>`}
     h+=sh.ext?`<td></td></tr>`:`<td><button class="rowdel" data-del="${r.n}" title="Xóa dòng này">🗑</button></td></tr>`;
@@ -7627,18 +7633,21 @@ async function ctBoot(){ // sau khi nạp file dữ liệu: dùng bản Chuyển
 function renderSuppliers(){
   const q=(state.supQ||"").toLowerCase();
   const {out,rec}=supplierRows();
-  const L=out.filter(o=>!q||o.k.toLowerCase().includes(q)).sort((a,b)=>b.late-a.late||b.maxLate-a.maxLate||b.sumOpen-a.sumOpen);
+  let IM=null;try{IM=tdCompute().impOf}catch(e){} // NCC quan trọng: dùng chung với tab Việc hôm nay, ghim ở bảng này
+  out.forEach(o=>{o.imp=IM?IM(o.k):{on:false,why:"",pin:0}});
+  const L=out.filter(o=>!q||o.k.toLowerCase().includes(q)).sort((a,b)=>(b.imp.on-a.imp.on)||b.late-a.late||b.maxLate-a.maxLate||b.sumOpen-a.sumOpen);
   const hasDs=rec.ds!=null;
   const sum=hasDs?`<div class="note" style="margin:0 0 12px"><b>Đối chiếu với tab Công nợ NCC:</b> tab này có <b>${out.length}</b> NCC (đang có PO trong tab PO), tab Công nợ NCC có <b>${rec.ds}</b> dòng. `+
     `Khác nhau vì Công nợ NCC là danh sách gốc (giữ cả NCC cũ chưa có PO${rec.orphan.length?`: <i>${esc(rec.orphan.slice(0,6).join("; "))}${rec.orphan.length>6?"…":""}</i>`:""}) `+
     `${rec.dup.length?`và có NCC ghi trùng 2 dòng khác cách viết (<i>${esc(rec.dup.slice(0,3).map(d=>d.names.join(" = ")).join("; "))}</i>)`:""}. NCC mới ở tab PO được tự thêm vào Công nợ NCC khi mở file và khi đồng bộ Odoo.</div>`:"";
-  setMain(`<div class="toolbar"><input type="search" id="supq" placeholder="Tìm nhà cung cấp…" value="${esc(state.supQ||"")}"><span class="sub">${L.length} nhà cung cấp · sắp theo số PO trễ giảm dần</span>
+  setMain(`<div class="toolbar"><input type="search" id="supq" placeholder="Tìm nhà cung cấp…" value="${esc(state.supQ||"")}"><span class="sub">${L.length} nhà cung cấp · NCC quan trọng lên trước, rồi theo số PO trễ giảm dần</span>
    <button class="btn" id="supExp" title="Xuất danh sách đang hiện ra Excel (Tên NCC, Phân loại, Ghi chú, số liệu PO)">⬇ Xuất Excel</button><button class="btn" id="supImp" title="Nhập Excel vào tab Công nợ NCC: khớp theo cột Tên NCC, cập nhật Phân loại/Ghi chú, NCC mới thì thêm dòng">⬆ Nhập Excel</button></div>${sum}
-   <div class="card scroll-x"><table class="mini suptb"><thead><tr><th>Nhà cung cấp</th><th>Phân loại</th><th style="text-align:right">Số PO</th><th style="text-align:right">Đang mở</th><th style="text-align:right">Trễ</th><th style="text-align:right">Chờ báo giá</th><th style="text-align:right">Trễ lâu nhất</th><th style="text-align:right">Giá trị đang mở</th></tr></thead><tbody>`+
-   L.slice(0,300).map((o,i)=>`<tr class="click" data-sup="${i}"><td>${esc(o.k)}</td><td>${o.cls?esc(o.cls):(hasDs?'<span class="sub" title="Chưa khớp dòng nào trong Công nợ NCC">—</span>':"")}</td><td class="num">${o.n}</td><td class="num">${o.open}</td><td class="num" style="${o.late?"color:var(--bad);font-weight:700":""}">${o.late}</td><td class="num">${o.quote}</td><td class="num">${o.maxLate?o.maxLate+" ngày":""}</td><td class="num">${fmtBig(o.sumOpen)}</td></tr>`).join("")+`</tbody></table></div><div class="note">“Trễ” = PO chưa Hoàn thành và đã quá ngày nhận hàng. Bấm một dòng để mở sheet PO đã lọc theo nhà cung cấp đó. Danh sách này tự cập nhật theo tab PO.</div>`);
+   <div class="card scroll-x"><table class="mini suptb"><thead><tr><th>Nhà cung cấp</th><th>Phân loại</th><th style="text-align:right">Số PO</th><th style="text-align:right">Đang mở</th><th style="text-align:right">Trễ</th><th style="text-align:right">Chờ báo giá</th><th style="text-align:right">Trễ lâu nhất</th><th style="text-align:right">Giá trị đang mở</th><th>Quan trọng?</th><th>Lý do</th><th></th></tr></thead><tbody>`+
+   L.slice(0,300).map((o,i)=>`<tr class="click" data-sup="${i}"><td>${esc(o.k)}</td><td>${o.cls?esc(o.cls):(hasDs?'<span class="sub" title="Chưa khớp dòng nào trong Công nợ NCC">—</span>':"")}</td><td class="num">${o.n}</td><td class="num">${o.open}</td><td class="num" style="${o.late?"color:var(--bad);font-weight:700":""}">${o.late}</td><td class="num">${o.quote}</td><td class="num">${o.maxLate?o.maxLate+" ngày":""}</td><td class="num">${fmtBig(o.sumOpen)}</td><td>${o.imp.on?`<span class="chip" style="--c:var(--bad)">Quan trọng</span>`:`<span class="chip" style="--c:#64748b">Thường</span>`}</td><td class="sub">${esc(o.imp.why||"—")}</td><td style="white-space:nowrap"><button class="btn" data-sppin="${i}|${o.imp.on?-1:1}">${o.imp.on?"Bỏ quan trọng":"Ghim quan trọng"}</button>${o.imp.pin?` <button class="btn" data-sppin="${i}|0">Về tự động</button>`:""}</td></tr>`).join("")+`</tbody></table></div><div class="note">Cột <b>Quan trọng?</b> là ước đoán chưa kiểm chứng: NCC phân loại “Đơn hàng” đang có PO chạy, hoặc có PO hàng về trễ. Bạn chỉ cần ghim/bỏ ghim vài NCC lệch; ghim có hiệu lực từ lần xếp lại kế tiếp và lưu trên trình duyệt này. Tab Việc hôm nay lấy NCC quan trọng từ bảng này. “Trễ” = PO chưa Hoàn thành và đã quá ngày nhận hàng. Bấm một dòng để mở sheet PO đã lọc theo nhà cung cấp đó. Danh sách này tự cập nhật theo tab PO.</div>`);
   attachSug($("#supq"),"sug-sup",L.map(o=>o.k));
   $("#supq").oninput=e=>{state.supQ=e.target.value;const p=e.target.selectionStart;renderSuppliers();const n=$("#supq");n.focus();n.setSelectionRange(p,p)};
   $("#supExp").onclick=supplierExport;$("#supImp").onclick=supplierImport;
+  $("#main").querySelectorAll("[data-sppin]").forEach(b=>b.onclick=e=>{e.stopPropagation();const [i,v]=b.dataset.sppin.split("|"),k=L[+i].k,pp=tdPins();if(+v===0){delete pp[k];tdLearnReset(k)}else pp[k]=+v;store.set("qlcv:impPin",pp);bump();renderSuppliers()});
   $("#main").querySelectorAll("[data-sup]").forEach(tr=>tr.onclick=()=>{const o=L[+tr.dataset.sup];goSheet(o.si,{filters:{[o.sc]:o.k==="(Trống)"?"":o.k}})});
 }
 /* giao diện sáng/tối */
