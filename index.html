@@ -4541,11 +4541,6 @@ function goSheet(si,patch){const sh=state.sheets[si];sh.ui.noteGrp=null;sh.ui.fi
 /* ---- Phân tích cuối tab Việc hôm nay (chuyển từ tab Ưu tiên xử lý cũ): hàng việc theo workflow, đơn quá hạn kẹt ở đâu, việc theo trạng thái ---- */
 function tdInsights(){
   const it=collectItems();let html="";
-  {const qs=[];state.sheets.forEach((sh,si)=>{if(sh.ext)return;for(const q of queuesFor(sh)){const n=queueCount(sh,q);if(n)qs.push({si,sh,q,n})}});
-   const STEPQ=new Set(["quote","sendappr","approve","sendncc","recv","invoice","prett","unc","debtkt","debt","sugdone"]); // hàng việc gắn với một bước quy trình (cột Note)
-   const btn=x=>`<button class="qb ${x.q.tone||""}" data-qgo="${x.si}|${x.q.k}" title="${esc(x.sh.name+": "+x.q.h)}">${esc(x.q.l)} <span class="sub">· ${esc(x.sh.name)}</span> <b>${x.n}</b></button>`;
-   const L=qs.filter(x=>x.sh.wf&&STEPQ.has(x.q.k)),R=qs.filter(x=>!(x.sh.wf&&STEPQ.has(x.q.k)));
-   if(qs.length)html+=`<div class="td-2c" style="margin-top:0;margin-bottom:12px"><div class="card"><div class="lvl">⛓ Hàng việc theo workflow <span class="tag">${L.length}</span></div><div class="sub" style="margin-bottom:8px">Theo bước quy trình ở cột Note của tab PO.</div><div class="qbar">${L.map(btn).join("")||`<span class="sub">Không có.</span>`}</div></div><div class="card"><div class="lvl">🧩 Ngoài quy trình <span class="tag">${R.length}</span></div><div class="sub" style="margin-bottom:8px">Trạng thái không thuộc các bước quy trình: quá hạn/sắp đến hạn, Note lệch Odoo, phiếu thanh toán, công nợ NCC, thông tin thanh toán.</div><div class="qbar">${R.map(btn).join("")||`<span class="sub">Không có.</span>`}</div></div></div>`}
   if(it.length){
     // kẹt ở đâu
     const kept=new Map();
@@ -4561,34 +4556,10 @@ function tdInsights(){
         `<div class="bar" data-goblk="${x.i}" data-v="${esc(x.v)}" data-done="${x.done?1:0}"><span class="t">${esc(x.v)}${x.done?" ✔":""}</span><span class="tr"><span class="f" style="display:block;width:${x.n/mx*100}%;background:${colorFor(x.v)}"></span></span><span class="n">${x.n} dòng</span></div>`).join("")+`</div><div class="note">Sắp theo số đơn quá hạn giảm dần; “Hoàn thành” luôn ở cuối (đã xong thì không tính là trễ). Bấm để lọc.</div></div>`;
     }
   }
-  // việc cần làm / đang chờ theo giá trị trạng thái: lý do khác lên đầu, rồi các bước quy trình PO theo thứ tự
-  const rowsA=[],rowsB=[];
-  state.sheets.forEach((sh,i)=>{
-    sh.cat.forEach(c=>{
-      if(sh.wf&&c.idx===sh.noteIdx)return;
-      const m=new Map();
-      for(const r of sh.rows){const v=r.v[c.idx];if(typeof v==="string"&&/^(cần|chờ|đang chờ)/i.test(v)){const o=m.get(v)||{n:0,sum:0};o.n++;o.sum+=sh.money?(+r.v[sh.money.idx]||0):0;m.set(v,o)}}
-      for(const [v,o] of m)rowsA.push({s:sh,i,c,v,...o});
-    });
-    if(sh.wf){
-      const m=new Map();
-      for(const r of sh.rows){if(r.done)continue;const o=m.get(r.wf)||{n:0,sum:0};o.n++;o.sum+=sh.money?(+r.v[sh.money.idx]||0):0;m.set(r.wf,o)}
-      const nc=sh.cols.find(c=>c.idx===sh.noteIdx);
-      for(const [v,o] of m)rowsB.push({s:sh,i,c:nc,v,...o,ord:WF_ALL.indexOf(v)<0?100:WF_ALL.indexOf(v)});
-    }
-  });
-  rowsA.sort((a,b)=>b.n-a.n);rowsB.sort((a,b)=>a.ord-b.ord||b.n-a.n);
-  const rows=[...rowsA,...rowsB];
-  if(rows.length){
-    html+=`<h2 class="sec">Việc đang chờ xử lý theo trạng thái</h2><div class="card scroll-x"><table class="mini"><thead><tr><th>Sheet</th><th>Cột</th><th>Trạng thái</th><th style="text-align:right">Số dòng</th><th style="text-align:right">Giá trị</th></tr></thead><tbody>`+
-      rows.slice(0,40).map(x=>`<tr class="click" data-gof="${x.i}" data-c="${x.c.idx}" data-v="${esc(x.v)}"><td>${esc(x.s.name)}</td><td>${esc(x.c.name)}</td><td><span class="chip" style="--c:${colorFor(x.v)}">${esc(x.v)}</span></td><td class="num">${x.n}</td><td class="num">${x.s.money?fmtBig(x.sum):""}</td></tr>`).join("")+`</tbody></table><div class="note">Các lý do khác ở trên; tiếp theo là PO theo bước quy trình từ “Chờ báo giá” đến “Chờ KT xác nhận công nợ” (không gồm PO đã Hoàn thành). Bấm một dòng để mở sheet đã lọc sẵn.</div></div>`;
-  }
   return html;
 }
 function tdInsightsBind(m){
-  m.querySelectorAll("[data-qgo]").forEach(b=>b.onclick=()=>{const [si,k]=b.dataset.qgo.split("|");goSheet(+si,{queue:k})});
   m.querySelectorAll("[data-goblk]").forEach(b=>b.onclick=()=>{const si=+b.dataset.goblk,sh=state.sheets[si];const ci=sh.wf?sh.noteIdx:sh.blockIdx;goSheet(si,{special:b.dataset.done==="1"?null:"overdue",filters:{[ci]:b.dataset.v==="(Trống)"?"":b.dataset.v}})});
-  m.querySelectorAll("[data-gof]").forEach(tr=>tr.onclick=()=>goSheet(+tr.dataset.gof,{filters:{[tr.dataset.c]:tr.dataset.v}}));
 }
 
 /* ---- Việc hôm nay (DEMO): tự chấm điểm Gấp / Quan trọng / Dễ, tách riêng việc “Đang chờ” ---- */
@@ -4913,7 +4884,7 @@ function renderToday0(){
     html+=[...by].sort((x,y)=>x[1][0].wr-y[1][0].wr).map(([k,a])=>{const rm=a.filter(t=>(t.pay?t.late:t.stuck)>=STUCK());return tdD(view+":wg:"+k,"td-wg",`<b>${esc(k)}</b> <span class="tag">${a.length}</span>${rm.length?` <span class="chip" style="--c:var(--bad)">cần nhắc ${rm.length}</span>`:""}`,a.every(t=>t.pay)?`<ul class="attn">${[...a].sort((x,y)=>y.score-x.score).map(t=>tdRow(t,rowf(t))).join("")}</ul>`:tdNest(a,"w:"+k,rowf),rm.length>0)}).join("");
   }
   html+=`</details></div></div>`;
-  if(!focus)html+=`<div class="card" style="margin-top:14px">`+tdD("today:insight","td-g",`<span class="lvl">📊 Phân tích: hàng việc theo workflow · đơn quá hạn kẹt ở đâu · việc theo trạng thái</span>`,tdInsights(),false)+`</div>`;
+  if(!focus)html+=`<div class="card" style="margin-top:14px">`+tdD("today:insight","td-g",`<span class="lvl">📊 Phân tích: đơn quá hạn đang kẹt ở đâu</span>`,tdInsights(),false)+`</div>`;
   }
   }
   setMain(html);
@@ -5312,6 +5283,61 @@ function sheetStats(sh){
 }
 function kpi(label,val,sub,cls="",id=""){return `<div class="card kpi ${cls} ${id?"click":""}" ${id?`data-k="${id}"`:""}><div class="l">${esc(label)}</div><div class="v">${val}</div><div class="s">${sub||""}</div></div>`}
 
+/* ---- Bảng “Các công việc còn chờ xử lý” (tab Tổng quan): gộp việc theo workflow + việc thêm ngoài workflow của mọi tab; dòng = 0 thì ẩn; bấm dòng để lọc đúng dữ liệu ---- */
+let _ovRows=[];
+function ovPending(){
+  const rows=[],po=state.sheets.find(s=>s.wf),pay=state.sheets.find(s=>s.pay),poI=po?state.sheets.indexOf(po):-1,payI=pay?state.sheets.indexOf(pay):-1;
+  const mny=(sh,r)=>sh&&sh.money?(+r.v[sh.money.idx]||0):0,g=(sh,r,i)=>i!=null?wfn(r.v[i]):"";
+  const add=o=>{if((o.real||0)>0||(o.odoo||0)>0||(o.pend||0)>0)rows.push(o)};
+  const dm=v=>{if(v instanceof Date)return v;const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(v??"").trim());return m?new Date(+m[3],+m[2]-1,+m[1]):null};
+  const frac=(grp,cls,task,src,done,total,go)=>add({grp,cls,task,src,realTxt:`${done}/${total}`,pend:total-done,go});
+  // ===== Theo workflow: PO (cột Note) =====
+  if(po){
+    const rfq=r=>/rfq|dự thảo/.test(g(po,r,po.stIdx)),unrecv=r=>["chưa nhận","đã nhận một phần"].includes(g(po,r,po.rcIdx))&&!rfq(r);
+    const odoo={"Chờ báo giá":po.rows.filter(rfq).length,"Chờ nhận hàng":po.rows.filter(unrecv).length,"Cần lập hóa đơn":po.rows.filter(r=>g(po,r,po.ivIdx)==="cần lập hóa đơn").length,"Chờ làm TT":po.rows.filter(r=>g(po,r,po.ivIdx)==="chờ làm tt").length};
+    const real=new Map();po.rows.forEach(r=>{if(r.done)return;const o=real.get(r.wf)||{n:0,sum:0};o.n++;o.sum+=mny(po,r);real.set(r.wf,o)});
+    const names=[...new Set([...WF_ALL.filter(x=>x!==WF_DONE),...Object.keys(odoo),...real.keys()])].sort((a,b)=>{const ia=WF_ALL.indexOf(a),ib=WF_ALL.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)});
+    for(const n of names){const o=real.get(n)||{n:0,sum:0};add({grp:"wf",cls:"PO",task:n,src:"Tiến độ hiện tại (Note) – PO",real:o.n,odoo:odoo[n]??null,sum:o.sum,go:()=>goSheet(poI,{filters:{[po.noteIdx]:n}})})}
+  }
+  // ===== Theo workflow: Phiếu thanh toán (Trạng thái Odoo) =====
+  if(pay&&pay.payOdooIdx!=null){
+    const PS=[["Chưa gửi duyệt cho TP",/^nháp$/],["Chờ TP duyệt",/chờ phê duyệt/],["Chờ KTT duyệt",/ktt duyệt/],["Chờ Phòng TC thanh toán",/chờ thanh toán/],["Chờ KTNH xác nhận",/ktnh/]];
+    for(const [task,re] of PS){const all=pay.rows.filter(r=>re.test(g(pay,r,pay.payOdooIdx))),open=all.filter(r=>!r.done);
+      const raw=all.length?String(all[0].v[pay.payOdooIdx]??""):"";
+      add({grp:"wf",cls:"Phiếu thanh toán",task,src:"Trạng thái Odoo – Phiếu thanh toán",real:open.length,odoo:all.length,sum:open.reduce((a,r)=>a+mny(pay,r),0),go:()=>goSheet(payI,{filters:{[pay.payOdooIdx]:raw}})})}
+  }
+  // ===== Việc thêm ngoài workflow =====
+  const qrow=(sh,si,k,src,odooN)=>{const q=queueDef(sh,k);if(!q)return;let n=0,sum=0;for(const r of sh.rows)if(q.t(sh,r)){n++;sum+=mny(sh,r)}
+    add({grp:"ext",cls:sh.name,task:q.l,src,real:n,odoo:odooN??null,sum,go:()=>goSheet(si,{queue:k})})};
+  if(po){
+    const rfq=r=>/rfq|dự thảo/.test(g(po,r,po.stIdx)),unrecv=r=>["chưa nhận","đã nhận một phần"].includes(g(po,r,po.rcIdx))&&!rfq(r),due=r=>po.dueIdx!=null?dm(r.v[po.dueIdx]):null;
+    qrow(po,poI,"recvlate","Ngày nhận hàng dự kiến + Note – PO",po.rows.filter(r=>unrecv(r)&&due(r)&&sod(due(r))<TODAY).length);
+    qrow(po,poI,"overdue","Ngày nhận hàng dự kiến – PO");
+    qrow(po,poI,"soon","Ngày nhận hàng dự kiến – PO",po.rows.filter(r=>unrecv(r)&&due(r)&&sod(due(r))>=TODAY&&sod(due(r))-TODAY<=3*DAY).length);
+    qrow(po,poI,"mismatch","Tiến độ hiện tại (Note) – PO");qrow(po,poI,"mrp","Mã đơn hàng – PO");
+  }
+  if(pay){qrow(pay,payI,"late","Hạn thanh toán – Phiếu thanh toán");qrow(pay,payI,"check","Trạng thái TT – Phiếu thanh toán");qrow(pay,payI,"paidpo","PO liên quan – Phiếu thanh toán");qrow(pay,payI,"gone","Trạng thái TT – Phiếu thanh toán");qrow(pay,payI,"cancel","Trạng thái TT – Phiếu thanh toán")}
+  if(typeof HD!=="undefined"&&HD.loaded&&(HD.review||[]).length)add({grp:"ext",cls:"Danh sách hóa đơn",task:"Cần kiểm tra: cần tải hóa đơn + nhập file tay",src:"Lý do – Danh sách hóa đơn",real:HD.review.length,go:()=>{state.active="hdon";renderTabs();render();scrollTo(0,0)}});
+  state.sheets.forEach((sh,si)=>{if(sh.ext)return;
+    if(/^cv theo ngày/.test(norm(sh.name))&&sh.checklist){const m={};sh.rows.forEach(r=>{const k=ckCat(sh,r),o=m[k]||(m[k]={d:0,t:0});o.t++;if(ckDone(sh,r))o.d++});
+      for(const [k,l] of CK_CATS){const o=m[k];if(o)frac("ext","CV theo ngày",l,"Tên việc – CV theo ngày",o.d,o.t,()=>goSheet(si,{}))}}
+    else if(IS_DS(sh.name)){const ci=n=>{const c=sh.cols.find(c=>norm(c.name)===n);return c?c.idx:null},emp=(r,i)=>i!=null&&String(r.v[i]??"").trim()==="";
+      const mk=(task,col,n)=>{const i=ci(n);if(i==null)return;const c=sh.rows.filter(r=>emp(r,i)).length;add({grp:"ext",cls:"Công nợ NCC",task,src:col+" – Công nợ NCC",real:c,go:()=>goSheet(si,{filters:{[i]:""}})})};
+      mk("Chưa phân loại NCC","Phân loại","phân loại");mk("Chưa phân loại nhóm NCC","Nhóm NCC","nhóm ncc");mk("Chưa điền số ngày công nợ","Số ngày công nợ","số ngày công nợ");
+      const ck=ci("ngày kiểm tra công nợ");if(ck!=null){const now=new Date(),d=sh.rows.filter(r=>{const x=dm(r.v[ck]);return x&&x.getMonth()===now.getMonth()&&x.getFullYear()===now.getFullYear()}).length;
+        frac("ext","Công nợ NCC","Kiểm tra công nợ tháng "+(now.getMonth()+1),"Ngày kiểm tra công nợ – Công nợ NCC",d,sh.rows.length,()=>goSheet(si,{}))}}
+    else if(sh.bank&&sh.chkIdx!=null){const L=sh.rows.filter(r=>filled(sh,r,sh.title));frac("ext","Thông tin thanh toán","Đã kiểm tra thông tin","Đã kiểm tra thông tin – Thông tin thanh toán",L.filter(r=>filled(sh,r,sh.chkIdx)).length,L.length,()=>goSheet(si,{queue:"unchecked"}))}
+    else if(sh.checklist&&!sh.wf&&!sh.pay){frac("ext",sh.name,"Hoàn thành / tổng số","Hoàn thành – "+sh.name,sh.rows.filter(r=>ckDone(sh,r)).length,sh.rows.length,()=>goSheet(si,{}))}
+  });
+  return rows;
+}
+function ovPendingHtml(){
+  const rows=ovPending();_ovRows=rows;if(!rows.length)return `<h2 class="sec">Các công việc còn chờ xử lý</h2><div class="card"><div class="sub">Không còn việc nào đang chờ.</div></div>`;
+  const sec=(t,k)=>{const L=rows.map((x,i)=>({x,i})).filter(o=>o.x.grp===k);if(!L.length)return "";
+    return `<tr><td colspan="6" style="background:var(--bg2,#f1f5f9);font-weight:700">${t} <span class="tag">${L.length}</span></td></tr>`+L.map(({x,i})=>`<tr class="click" data-ovp="${i}"><td>${esc(x.cls)}</td><td>${esc(x.task)}</td><td class="sub">${esc(x.src)}</td><td class="num">${x.realTxt!=null?esc(x.realTxt):(x.real??"")}</td><td class="num">${x.odoo!=null?x.odoo:"—"}</td><td class="num">${x.sum?fmtBig(x.sum):""}</td></tr>`).join("")};
+  return `<h2 class="sec">Các công việc còn chờ xử lý</h2><div class="card scroll-x"><table class="mini"><thead><tr><th>Phân loại</th><th>Task</th><th>Dữ liệu (cột – tab)</th><th style="text-align:right">Số lượng · Thực tế</th><th style="text-align:right">Số lượng · Odoo</th><th style="text-align:right">Giá trị</th></tr></thead><tbody>`+sec("⛓ Theo workflow","wf")+sec("➕ Việc thêm ngoài workflow","ext")+`</tbody></table><div class="note">Dòng bằng 0 được ẩn. “Thực tế” theo dashboard (cột Note, tick, chỉnh tay); “Odoo” chỉ suy từ các cột trạng thái Odoo, “—” là Odoo không có dữ liệu tương ứng. Dạng “x/y” là đã xong / tổng số. Bấm một dòng để mở tab đã lọc sẵn.</div></div>`;
+}
+
 function renderOverview(){
   const sheets=state.sheets.filter(s=>!s.ext);const st=sheets.map(sheetStats); // Netsuite Data (luôn ở cuối) không tính vào tổng quan
   const totRows=st.reduce((a,s)=>a+s.rows,0),totOd=st.reduce((a,s)=>a+s.overdue,0),totSoon=st.reduce((a,s)=>a+s.soon,0);
@@ -5332,6 +5358,7 @@ function renderOverview(){
     cards+=`<div class="card sc" data-i="${i}"><h4>${esc(s.name)}</h4>${line}<div class="sub" style="margin-top:6px">${extra.join(" · ")}</div></div>`;
   });
   let html=`<div class="card">`+tdD("ov:sheets","td-g",`<span class="lvl">Các tab<span class="tag">${sheets.length}</span></span>`,`<div class="grid sheetcards">${cards}</div>`,true)+`</div>`+kp;
+  html+=ovPendingHtml();
   // cần chú ý
   const items=[];
   sheets.forEach((s,i)=>s.rows.forEach(r=>{if(r.st==="overdue")items.push({s,i,r})}));
@@ -5350,6 +5377,7 @@ function renderOverview(){
   }
   html+=`<div class="note">Cách tính: dòng "quá hạn" = có ngày hạn &lt; hôm nay và cột trạng thái chưa ở mức hoàn thành. Cột ngày / cột trạng thái có thể đổi trong từng sheet.</div>`;
   setMain(html);
+  $("#main").querySelectorAll("[data-ovp]").forEach(tr=>tr.onclick=()=>{const x=_ovRows[+tr.dataset.ovp];if(x&&x.go)x.go()});
   $("#main").querySelectorAll("li[data-gi]").forEach(li=>li.onclick=()=>goSheet(+li.dataset.gi,{search:li.dataset.gq.toLowerCase()})); // PO -> tab PO, phiếu thanh toán -> tab Phiếu thanh toán
   $("#main").querySelectorAll(".sc").forEach(c=>c.onclick=()=>{state.active=+c.dataset.i;renderTabs();render();scrollTo(0,0)});
   $("#main").querySelectorAll("[data-od]").forEach(a=>a.onclick=e=>{e.preventDefault();const s=state.sheets[+a.dataset.od];s.ui.special="overdue";state.active=+a.dataset.od;renderTabs();render();scrollTo(0,0)});
