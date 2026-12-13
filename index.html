@@ -1007,7 +1007,6 @@ td.num {
   white-space: nowrap;
   font-weight: 500;
 }
-td.txt.ml { white-space: normal; text-align: left; }
 td.txt {
   max-width: 340px;
   overflow: hidden;
@@ -6061,11 +6060,10 @@ function renderTable(sh,fr){
       if(v!=null&&sh.checklist&&typeof v==="string"&&(/^tham chiếu$/i.test(c.name.trim())||c.idx===sh.title))cell=refCell(String(v),/^in giấy/.test(norm(r.v[sh.title]))); // Tên việc + Tham chiếu: PAY mở Odoo, PO / NCC nhảy sang PO 360°
       if(v!=null&&c.idx===sh.title&&/mã đơn|số po|^po$/i.test(c.name))cell=`<a class="ol" href="#" data-code="${esc(v)}" title="Mở Odoo để tìm đơn này">${cell}</a>`+(sh.wf?" "+mrpBadge(v,r.done):"");
       if(v!=null&&sh.wf&&/^nhà cung cấp$/i.test(c.name))cell=`<a class="sl" href="#" data-sup="${c.idx}" data-v="${esc(v)}" title="Bấm để lọc các PO của nhà cung cấp này">${cell}</a>`;
-      const ml=typeof v==="string"&&v.includes(" • ")&&c.idx===sh.ghiIdx; // ghi chú nhiều mục nối bằng “ • ”: mỗi mục một dòng
-      if(ml)cell=v.split(" • ").map(x=>esc(x.trim())).filter(Boolean).join("<br>");
-      const cls=(typeof v==="number"?"num":(c.type==="text"?"txt":""))+" "+colAl(sh,c)+(ml?" ml":"");
+      const ml=typeof v==="string"&&v.includes(" • ")&&c.idx===sh.ghiIdx; // ghi chú nhiều mục nối bằng “ • ”: hiện như cũ, rê chuột vào thì mỗi mục một dòng
+      const cls=(typeof v==="number"?"num":(c.type==="text"?"txt":""))+" "+colAl(sh,c);
       const edited=state.pending.has(pkey(si,r.n,c.idx));
-      h+=`<td class="${cls} ${edited?"ed":""} ${c.idx===sh.title||c.idx===sh.sub?"wide":""}" data-l="${esc(colLabel(c))}" data-r="${r.n}" data-c="${c.idx}" ${c.type==="text"&&v?`title="${esc(v)}"`:""}>${cell}</td>`}
+      h+=`<td class="${cls} ${edited?"ed":""} ${c.idx===sh.title||c.idx===sh.sub?"wide":""}" data-l="${esc(colLabel(c))}" data-r="${r.n}" data-c="${c.idx}" ${c.type==="text"&&v?`title="${esc(ml?v.split(" • ").map(x=>x.trim()).filter(Boolean).join("\n"):v)}"`:""}>${cell}</td>`}
     h+=sh.ext?`<td></td></tr>`:`<td><button class="rowdel" data-del="${r.n}" title="Xóa dòng này">🗑</button></td></tr>`;
   }
   h+=`</tbody></table></div>`;
