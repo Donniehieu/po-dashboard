@@ -1516,8 +1516,8 @@ details.td-pt { margin-left: 10px; }
   border-bottom: 1px solid var(--line-subtle);
 }
 .td-grp:last-child { border: 0; }
-/* thụt vào theo cấp: trạng thái > NCC > PO */
-.td-stage > .td-grp, .td-stage>.td-grp { margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--line); }
+/* thụt vào theo cấp: bước/trạng thái > kiểu thanh toán (trả trước/sau) > NCC > PO; nhóm con luôn thụt vào so với nhóm cha */
+.td-stage > .td-grp, .td-stage>.td-grp, .td-wg > .td-grp, .td-grp > .td-grp { margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--line); }
 .td-grp > .attn, .td-grp>.attn, .td-grp > .td-nb, .td-grp>.td-nb { margin-left: 16px; }
 .td-more { margin-top: 8px; }
 .td-more summary, .td-wg summary {
@@ -6962,7 +6962,7 @@ function dueGroups(L){
     const coC=dueCol.has("co:"+co);
     html+=`<tr class="click" data-duet="co:${co}"><td style="background:var(--accent,#2563eb);color:#fff;padding:8px"><span style="color:#fff">${ck(rows,"co:"+co)}</span></td><td colspan="10" style="background:var(--accent,#2563eb);color:#fff;font-weight:700;padding:8px">${coC?"▸":"▾"} 🏢 ${esc(coName)} · ${rows.length} PO · ${fmtN(sm(rows))}${bad(rows)?` · ${bad(rows)} quá hạn`:""}${sel.length?` · <u>đã chọn ${sel.length} PO: ${fmtN(sm(sel))}</u>`:""}</td></tr>`;
     ncc.forEach(N=>{const nk="ncc:"+co+"|"+N.n,nC=dueCol.has(nk);
-      if(!coC)html+=`<tr class="click" data-duet="${esc(nk)}"><td style="background:var(--card-2,rgba(128,128,128,.12));padding:8px">${ck(N.r,nk)}</td><td colspan="10" style="background:var(--card-2,rgba(128,128,128,.12));font-weight:700;padding:8px">${nC?"▸":"▾"} 🏭 ${esc(N.n)} ${tag(N.r)}</td></tr>`;
+      if(!coC)html+=`<tr class="click" data-duet="${esc(nk)}"><td style="background:var(--card-2,rgba(128,128,128,.12));padding:8px">${ck(N.r,nk)}</td><td colspan="10" style="background:var(--card-2,rgba(128,128,128,.12));font-weight:700;padding:8px 8px 8px 26px">${nC?"▸":"▾"} 🏭 ${esc(N.n)} ${tag(N.r)}</td></tr>`;
       N.r.sort((a,b)=>a.left-b.left||b.amt-a.amt).forEach(x=>{x.i=i++;++stt;if(coC||nC)return;
         html+=`<tr class="click" data-due="${x.i}" title="Bấm dòng để tick / bỏ tick"><td onclick="event.stopPropagation()"><input type="checkbox" data-duec="${esc(x.code)}" ${dueSel.has(x.code)?"checked":""} title="Tick tạm để cộng tổng tiền cần thanh toán"></td><td class="num">${stt}</td><td><a href="#" data-duepo="${x.i}" title="Mở tab Công nợ NCC của NCC này">${esc(x.code)}</a></td><td class="num">${fmtN(x.amt)}</td><td onclick="event.stopPropagation()">${billCell(x)}</td><td onclick="event.stopPropagation()">${hdCell(x)}</td><td>${fmtD(x.rd)}</td><td class="num">${x.days}</td><td>${fmtD(x.due)}</td><td style="font-weight:700;color:${x.left<0?"var(--bad)":x.left<=2?"var(--warn)":"inherit"}">${x.left<0?"quá "+(-x.left)+" ngày":x.left===0?"hôm nay":"còn "+x.left+" ngày"}</td><td>${esc(x.wf||"")}</td></tr>`})});
   }
