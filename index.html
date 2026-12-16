@@ -4839,7 +4839,8 @@ const tdOpenMap=()=>store.get("qlcv:tdOpen")||{};
 /* ---- Tìm kiếm ở Việc hôm nay: theo PO, phiếu thanh toán, NCC (bỏ dấu, không phân biệt hoa thường); đang tìm thì mở sẵn mọi nhóm ---- */
 let tdSQ="";
 const tdFold=x=>String(x==null?"":x).toLowerCase().replace(/đ/g,"d").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-const tdMatch=t=>{const q=tdFold(tdSQ).trim();if(!q)return true;const hay=tdFold([t.code,t.k,t.step,t.sh.pay&&t.sh.payPoIdx!=null?t.r.v[t.sh.payPoIdx]:""].join(" "));return q.split(/\s+/).every(w=>hay.includes(w))};
+const tdStLb=t=>t.wr!=null&&TD_STAGE[t.wr]?TD_STAGE[t.wr].replace(/^\S+\s/,""):""; // tên nhóm trạng thái đang hiển thị (Chờ nhập hàng, Chờ báo giá, Chờ lập hóa đơn…)
+const tdMatch=t=>{const q=tdFold(tdSQ).trim();if(!q)return true;const hay=tdFold([t.code,t.k,t.step,tdStLb(t),t.sh.pay&&t.sh.payPoIdx!=null?t.r.v[t.sh.payPoIdx]:""].join(" "));return q.split(/\s+/).every(w=>hay.includes(w))};
 let tdSeenC=null;
 const tdSeenSlot=(now=Date.now())=>{const d=new Date(now),h=d.getHours();d.setMinutes(0,0,0);if(h>=20)d.setHours(20);else if(h>=8)d.setHours(8);else{d.setDate(d.getDate()-1);d.setHours(20)}return d.getTime()}; // mốc làm mới gần nhất: 8h sáng hoặc 20h tối
 const tdSeenOk=(v,t,slot)=>!!v&&typeof v==="object"&&v.s===t.step&&v.t>=slot; // chỉ còn hiệu lực nếu đánh dấu SAU mốc 8h/20h gần nhất và việc chưa đổi bước
@@ -4927,7 +4928,7 @@ function renderToday0(){
   {const sv=(id,key)=>{const e=$(id);if(e)e.onchange=()=>{store.set(key,Math.max(1,Math.min(60,Math.round(+e.value)||1)));bump();renderToday()}};sv("#tdStuckN","qlcv:stuck");sv("#tdLateN","qlcv:tdLate")} // số ngày để việc chờ người khác nhảy lên 4 mục
   {const se=$("#tdSearch");if(se){let tm=null,comp=false;const go=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(comp||se.value===tdSQ)return;tdSQ=se.value;renderToday();const n=$("#tdSearch");if(n){n.focus();const l=n.value.length;try{n.setSelectionRange(l,l)}catch(e){}}},280)};
     const sg=$("#tdSug");let hi=-1,items=[];
-    const names=()=>{const c=new Map(),st=new Map();Object.values(d.f).flat().filter(t=>focus?tdUpTo(t,"Chờ nhận hàng"):onlyOut?!tdUpTo(t,"Chờ nhận hàng"):true).forEach(t=>{if(t.k)c.set(t.k,(c.get(t.k)||0)+1);if(t.step)st.set(t.step,(st.get(t.step)||0)+1)});return{c,st}}; // NCC và bước có việc ở chế độ đang xem
+    const names=()=>{const c=new Map(),st=new Map();Object.values(d.f).flat().filter(t=>focus?tdUpTo(t,"Chờ nhận hàng"):onlyOut?!tdUpTo(t,"Chờ nhận hàng"):true).forEach(t=>{if(t.k)c.set(t.k,(c.get(t.k)||0)+1);{const lb=tdStLb(t)||t.step;if(lb)st.set(lb,(st.get(lb)||0)+1)}});return{c,st}}; // NCC và bước có việc ở chế độ đang xem
     const hide=()=>{sg.hidden=true;hi=-1},pick=n=>{se.value=n;hide();clearTimeout(tm);tdSQ=n;renderToday();const x=$("#tdSearch");if(x){x.focus();const l=x.value.length;try{x.setSelectionRange(l,l)}catch(e){}}};
     const show=()=>{const q=tdFold(se.value).trim();if(!q){hide();return}const ws=q.split(/\s+/);const nm=names(),mt=(m,kind)=>[...m].filter(([k])=>{const f=tdFold(k);return ws.every(w=>f.includes(w))&&f!==q}).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0],"vi")).map(([k,n])=>[k,n,kind]);
       items=[...mt(nm.st,"bước").slice(0,4),...mt(nm.c,"NCC")].slice(0,10);
