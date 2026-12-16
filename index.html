@@ -2945,7 +2945,16 @@ const NOTIF_CATS=[ // thứ tự = thứ tự nhóm hiển thị; nhóm đầu t
   ["task","📋 Công việc & nhắc việc","#d97706",/việc|nhắc|zalo|pomodoro|tick|cv /i],
   ["other","🔔 Khác","#64748b",null]];
 const notifCatOf=(txt,err)=>err?"err":(NOTIF_CATS.find(c=>c[3]&&c[3].test(txt))||NOTIF_CATS[NOTIF_CATS.length-1])[0];
-const notifList=()=>{const l=store.get(NOTIF_KEY);return Array.isArray(l)?l:[]};
+/* gom thông báo trùng: chỉ giữ thông báo GẦN NHẤT của cùng một nội dung (Lưu vào GitHub/Excel/cloud, Đồng bộ Odoo, Lỗi & cảnh báo, nhắc việc cùng PO/PAY/BNK) */
+const NOTIF_DEDUP=new Set(["save","odoo","err","task"]);
+const notifKey=x=>{const t=String(x.txt||""),c=x.cat||"other";if(!NOTIF_DEDUP.has(c))return null;
+  if(c==="save"&&/^(✔ )?Đã lưu vào (GitHub|file Excel|cloud)/.test(t))return "save:git";
+  const re=/\b(?:PO[A-Z&]*\d+|PAY\d+|BNK\d+)\b/g,codes=(t.match(re)||[]).sort().join(",");
+  return c+":"+codes+":"+t.replace(re,"").replace(/\d+/g,"#").slice(0,codes?24:48)};
+const notifDedup=l=>{const last=new Map();l.forEach((x,i)=>{const k=notifKey(x);if(k)last.set(k,i)});
+  const cnt=new Map();l.forEach(x=>{const k=notifKey(x);if(k)cnt.set(k,(cnt.get(k)||0)+(x.n||1))});
+  return l.filter((x,i)=>{const k=notifKey(x);return !k||last.get(k)===i}).map(x=>{const k=notifKey(x);return k&&cnt.get(k)>(x.n||1)?{...x,n:cnt.get(k)}:x})};
+const notifList=()=>{const l=store.get(NOTIF_KEY);return Array.isArray(l)?notifDedup(l):[]};
 function notifUnread(){return notifList().filter(x=>!x.read).length}
 function notifRecord(txt,err){
   try{
@@ -2953,7 +2962,7 @@ function notifRecord(txt,err){
     const l=notifList(),now=Date.now(),last=l[l.length-1];
     if(last&&last.txt===txt&&now-last.t<60000){last.n=(last.n||1)+1;last.t=now;last.read=false}
     else l.push({id:now.toString(36)+Math.random().toString(36).slice(2,6),t:now,txt:txt.slice(0,600),err:!!err,cat:notifCatOf(txt,err),read:false});
-    store.set(NOTIF_KEY,l.slice(-NOTIF_MAX));
+    store.set(NOTIF_KEY,notifDedup(l).slice(-NOTIF_MAX));
     const b=document.getElementById("notifBadge");if(b){const n=notifUnread();b.textContent=n;b.hidden=!n}
     if(typeof state!=="undefined"&&state.active==="notif"&&typeof fillNotif==="function")fillNotif();
   }catch(e){}
