@@ -6119,7 +6119,11 @@ function renderTable(sh,fr){
     document.querySelectorAll(".sug-pop").forEach(e=>e.remove());
     const m=document.createElement("div");m.className="sug-pop";
     m.style.cssText="position:fixed;z-index:9999;min-width:230px;background:var(--card,#fff);border:1px solid var(--line,#d0d5dd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px;font-size:13px";
-    m.innerHTML=`<div style="font-weight:600;margin-bottom:6px">${esc(r.v[sh.title])}</div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn sm" data-a="ok">✔ Duyệt hoàn thành PO này</button><button class="btn sm" data-a="odoo">↗ Mở PO trên Odoo</button></div>`;
+    const g=ci=>ci!=null?String(r.v[ci]??"").trim():"",sci=sh.cols.findIndex(c=>/^nhà cung cấp$/i.test(c.name.trim()));
+    const pys=(()=>{try{return po360Pays(sh,r).map(x=>{const st=x.ps.payStIdx!=null?String(x.p.v[x.ps.payStIdx]??"").trim():"",gh=x.ps.ghiIdx!=null?String(x.p.v[x.ps.ghiIdx]??"").trim():"";return String(x.p.v[x.ps.title])+(st?" ("+st+")":"")+(gh?" — "+gh:"")})}catch(e){return[]}})();
+    const L=[["Nhà cung cấp",sci>=0?g(sci):""],["Hình thức",isPre(sh,r)?"Thanh toán trước":"Thanh toán sau (công nợ)"],["Bước quy trình",r.wf||g(sh.stIdx)],["Trạng thái Odoo",sh.stIdx!=null&&g(sh.stIdx)!==(r.wf||"")?g(sh.stIdx):""],["Phiếu nhập kho",g(sh.rcIdx)],["Hóa đơn",g(sh.ivIdx)],["Phiếu thanh toán",pys.join("; ")||"chưa có phiếu"]].filter(x=>x[1]);
+    m.style.width="340px";
+    m.innerHTML=`<div style="font-weight:600;margin-bottom:6px">${esc(r.v[sh.title])}</div><div style="font-size:12px;line-height:1.5;margin-bottom:8px">${L.map(x=>`<div><span style="color:var(--mut,#667085)">${esc(x[0])}:</span> <b>${esc(x[1])}</b></div>`).join("")}</div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn sm" data-a="ok">✔ Duyệt hoàn thành PO này</button><button class="btn sm" data-a="odoo">↗ Mở PO trên Odoo</button></div>`;
     document.body.appendChild(m);
     m.style.left=Math.max(8,Math.min(ev.clientX,innerWidth-m.offsetWidth-8))+"px";m.style.top=Math.max(8,Math.min(ev.clientY,innerHeight-m.offsetHeight-8))+"px";
     const close=()=>{m.remove();document.removeEventListener("mousedown",out,true);document.removeEventListener("keydown",esc2,true)};
