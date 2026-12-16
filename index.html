@@ -4839,7 +4839,7 @@ const tdOpenMap=()=>store.get("qlcv:tdOpen")||{};
 /* ---- Tìm kiếm ở Việc hôm nay: theo PO, phiếu thanh toán, NCC (bỏ dấu, không phân biệt hoa thường); đang tìm thì mở sẵn mọi nhóm ---- */
 let tdSQ="";
 const tdFold=x=>String(x==null?"":x).toLowerCase().replace(/đ/g,"d").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-const tdMatch=t=>{const q=tdFold(tdSQ).trim();if(!q)return true;const hay=tdFold([t.code,t.k,t.sh.pay&&t.sh.payPoIdx!=null?t.r.v[t.sh.payPoIdx]:""].join(" "));return q.split(/\s+/).every(w=>hay.includes(w))};
+const tdMatch=t=>{const q=tdFold(tdSQ).trim();if(!q)return true;const hay=tdFold([t.code,t.k,t.step,t.sh.pay&&t.sh.payPoIdx!=null?t.r.v[t.sh.payPoIdx]:""].join(" "));return q.split(/\s+/).every(w=>hay.includes(w))};
 let tdSeenC=null;
 const tdSeenSlot=(now=Date.now())=>{const d=new Date(now),h=d.getHours();d.setMinutes(0,0,0);if(h>=20)d.setHours(20);else if(h>=8)d.setHours(8);else{d.setDate(d.getDate()-1);d.setHours(20)}return d.getTime()}; // mốc làm mới gần nhất: 8h sáng hoặc 20h tối
 const tdSeenOk=(v,t,slot)=>!!v&&typeof v==="object"&&v.s===t.step&&v.t>=slot; // chỉ còn hiệu lực nếu đánh dấu SAU mốc 8h/20h gần nhất và việc chưa đổi bước
